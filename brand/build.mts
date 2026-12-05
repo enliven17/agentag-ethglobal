@@ -16,23 +16,29 @@ const GLYPHS: Record<string, string[]> = {
   a: ['0000', '0000', '1110', '0001', '0111', '1001', '0111'],
   n: ['0000', '0000', '1110', '1001', '1001', '1001', '1001'],
   d: ['0001', '0001', '0111', '1001', '1001', '1001', '0111'],
+  o: ['0000', '0000', '0110', '1001', '1001', '1001', '0110'],
   t: ['010', '010', '111', '010', '010', '010', '011'],
   e: ['0000', '0000', '0110', '1001', '1111', '1000', '0111'],
 }
 
-type Px = { x: number; y: number; fill: string }
-const rect = (p: Px, unit: number, ox: number, oy: number) =>
-  `<rect x="${(ox + (p.x + 0.1) * unit).toFixed(2)}" y="${(oy + (p.y + 0.1) * unit).toFixed(2)}" width="${(unit * 0.8).toFixed(2)}" height="${(unit * 0.8).toFixed(2)}" fill="${p.fill}"/>`
+type Px = { x: number; y: number; fill: string; s?: number }
+const rect = (p: Px, unit: number, ox: number, oy: number) => {
+  const k = p.s ?? 1
+  return `<rect x="${(ox + (p.x + 0.1 * k) * unit).toFixed(2)}" y="${(oy + (p.y + 0.1 * k) * unit).toFixed(2)}" width="${(unit * 0.8 * k).toFixed(2)}" height="${(unit * 0.8 * k).toFixed(2)}" fill="${p.fill}"/>`
+}
 
 function markPx(hot: string, band: string, radius = 14) {
   const { n, cells } = ringCells(radius)
   return { n, px: cells.map((c) => ({ x: c.x, y: c.y, fill: c.hot ? hot : band })) }
 }
 
-function wordPx(fill: string) {
-  const px: Px[] = []
-  let x = 0
-  for (const ch of 'mandate') {
+// the ring on the left, full height, then the pixel name
+function wordPx(fill: string, band = fill) {
+  const ring = ringCells(6)
+  const k = 7 / ring.n
+  const px: Px[] = ring.cells.map((c) => ({ x: c.x * k, y: c.y * k, fill: c.hot ? fill : band, s: k }))
+  let x = 9
+  for (const ch of 'mandote') {
     const g = GLYPHS[ch]
     g.forEach((row, y) => [...row].forEach((v, i) => v === '1' && px.push({ x: x + i, y, fill })))
     x += g[0].length + 1
@@ -57,18 +63,10 @@ function mark(size: number, hot: string, band: string, ox = 0, oy = 0) {
   return m.px.map((p) => rect(p, unit, ox, oy)).join('')
 }
 
-function word(height: number, fill: string, ox = 0, oy = 0) {
-  const w = wordPx(fill)
+function word(height: number, fill: string, ox = 0, oy = 0, band = fill) {
+  const w = wordPx(fill, band)
   const unit = height / w.h
   return { body: w.px.map((p) => rect(p, unit, ox, oy)).join(''), width: w.w * unit }
-}
-
-// mark + wordmark side by side; the wordmark is half the mark's height and sits on its centre line
-function lockup(markSize: number, hot: string, band: string, text: string, ox = 0, oy = 0) {
-  const wh = markSize * 0.56
-  const gap = markSize * 0.2
-  const w = word(wh, text, ox + markSize + gap, oy + (markSize - wh) / 2)
-  return { body: mark(markSize, hot, band, ox, oy) + w.body, width: markSize + gap + w.width }
 }
 
 const files: Record<string, string> = {}
@@ -78,18 +76,12 @@ const themes = {
   light: { bg: C.white, hot: C.navy, band: C.pastel, text: C.navy },
 }
 
-// logo: mark, wordmark and lockups, transparent, one per colourway
+// logo: the wordmark is the ring and the name side by side; the ring alone is the mark
 for (const [name, t] of Object.entries(themes)) {
   if (name === 'navy') continue
   files[`logo/mark-${name}.svg`] = svg(300, 300, mark(300, t.hot, t.band))
-  const w = word(70, t.text)
-  files[`logo/wordmark-${name}.svg`] = svg(Math.ceil(w.width), 70, w.body)
-  const l = lockup(120, t.hot, t.band, t.text)
-  files[`logo/lockup-${name}.svg`] = svg(Math.ceil(l.width), 120, l.body)
-  const sw = word(56, t.text)
-  const stackW = Math.max(220, Math.ceil(sw.width))
-  const s = mark(160, t.hot, t.band, (stackW - 160) / 2, 0) + word(56, t.text, (stackW - sw.width) / 2, 200).body
-  files[`logo/stacked-${name}.svg`] = svg(stackW, 256, s)
+  const w = word(84, t.text, 0, 0, t.band)
+  files[`logo/wordmark-${name}.svg`] = svg(Math.ceil(w.width), 84, w.body)
 }
 files['logo/mark-mono.svg'] = svg(300, 300, mark(300, 'currentColor', 'currentColor'))
 
@@ -106,9 +98,9 @@ for (const [name, t] of Object.entries({ navy: themes.navy, dark: themes.dark })
 }
 
 function banner(w: number, h: number, tagline: string, sub: string) {
-  const markSize = Math.min(h * 0.36, w * 0.13)
-  const l = lockup(markSize, C.white, C.pastel, C.white, w * 0.07, h * 0.2)
-  const textY = h * 0.2 + markSize + h * 0.2
+  const wh = Math.min(h * 0.22, w * 0.075)
+  const l = word(wh, C.white, w * 0.07, h * 0.22, C.pastel)
+  const textY = h * 0.22 + wh + h * 0.22
   const words =
     `<text x="${w * 0.07}" y="${textY}" font-family="Geist" font-weight="600" font-size="${h * 0.1}" letter-spacing="-0.03em" fill="${C.white}" shape-rendering="geometricPrecision">${tagline}</text>` +
     `<text x="${w * 0.07}" y="${textY + h * 0.12}" font-family="Geist" font-weight="300" font-size="${h * 0.1}" letter-spacing="-0.03em" fill="${C.pastel}" shape-rendering="geometricPrecision">${sub}</text>`
@@ -138,8 +130,10 @@ const PNGS: [string, number, number][] = [
   ['social/banner-x.svg', 1500, 500],
   ['social/banner-linkedin.svg', 1584, 396],
   ['social/og.svg', 1200, 630],
-  ['logo/lockup-dark.svg', 0, 0],
-  ['logo/lockup-light.svg', 0, 0],
+  ['logo/wordmark-dark.svg', 0, 0],
+  ['logo/wordmark-light.svg', 0, 0],
+  ['logo/mark-dark.svg', 0, 0],
+  ['logo/mark-light.svg', 0, 0],
 ]
 const { chromium } = await import('playwright')
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH })
