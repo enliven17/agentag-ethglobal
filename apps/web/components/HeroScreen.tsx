@@ -159,9 +159,6 @@ export function HeroScreen({ className }: { className?: string }) {
           </span>
         ))}
       </div>
-      <span key={sc.label} className="hud absolute bottom-6 right-6 animate-[chip_.6s_var(--ease-out-soft)] text-pastel">
-        {sc.label}
-      </span>
     </div>
   )
 }

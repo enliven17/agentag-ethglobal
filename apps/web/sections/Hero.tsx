@@ -58,7 +58,6 @@ export function Hero() {
         <div data-hero-screen className="absolute inset-y-0 right-0 hidden w-[56%] md:block">
           <HeroScreen className="size-full" />
         </div>
-        <div className="hud absolute right-8 top-8 text-pastel/70">Sepolia · Hedera</div>
         <div className="relative flex h-full min-h-[calc(78vh-6rem)] flex-col justify-end">
           <h1 data-hero-title className="max-w-[640px] text-[clamp(3rem,5.4vw,6rem)] font-semibold leading-[0.92] tracking-[-0.05em]">
             Know whose agent pays you.

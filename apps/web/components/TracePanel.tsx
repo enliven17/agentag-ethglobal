@@ -70,7 +70,6 @@ export function TracePanel({ className }: { className?: string }) {
   return (
     <div className={clsx('px flex flex-col bg-plate p-6 text-white', className)}>
       <div className="px relative flex-1 overflow-hidden bg-deeper p-5" style={{ minHeight: 190 }}>
-        <span className="hud absolute right-5 top-4 text-pastel/80">x402 · Hedera</span>
         <div className="mb-4 flex gap-1">
           {Array.from({ length: 28 }, (_, i) => (
             <span key={i} className={clsx('size-1.5', i === 3 ? 'bg-rec' : 'bg-periwinkle/40')} />

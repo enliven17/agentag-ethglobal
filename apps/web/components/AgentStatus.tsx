@@ -53,10 +53,6 @@ export function AgentStatus({ className }: { className?: string }) {
   const bad = state === 'Refused'
   return (
     <div className={clsx('px flex flex-col bg-plate p-6 text-white', className)}>
-      <div className="hud flex justify-between text-ink-3">
-        <span>Agent</span>
-        <span className={clsx('transition-colors', bad ? 'text-rec' : state === 'Verified' ? 'text-white' : 'text-periwinkle')}>{state}</span>
-      </div>
       <div className="my-6 flex items-center gap-5">
         <svg viewBox={`0 0 ${n} ${n}`} className="size-28 shrink-0" shapeRendering="crispEdges" aria-label={`Status ${state}`}>
           {cells.map((c, i) => (

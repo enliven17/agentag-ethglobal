@@ -48,11 +48,7 @@ export function OwnerBan() {
       </div>
 
       <div data-ban-board className="px relative bg-plate p-6 sm:p-8">
-        <div className="hud flex justify-between text-ink-3">
-          <span>Owner record</span>
-          <span>HCS topic</span>
-        </div>
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_200px]">
+        <div className="grid gap-6 lg:grid-cols-[1fr_200px]">
           <div className="relative">
             <div className="flex flex-col items-center">
               <span data-owner-ring className="text-white">

@@ -54,11 +54,7 @@ export function Statement() {
       <div className="mt-24 grid gap-3 md:grid-cols-3">
         {FEATURES.map((f) => (
           <article key={f.title} data-feature className="px flex flex-col bg-plate p-7">
-            <div className="hud flex justify-between text-ink-3">
-              <span>{f.hud}</span>
-              <span>{f.art === 'print' ? 'P-256' : f.art === 'tree' ? 'ENSv2' : 'Sepolia'}</span>
-            </div>
-            <div className="my-10 grid h-44 place-items-center">
+            <div className="mb-10 mt-4 grid h-44 place-items-center">
               <Art kind={f.art} />
             </div>
             <h3 className="text-2xl font-semibold tracking-tight text-white">{f.title}</h3>
