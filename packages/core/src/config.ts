@@ -1,8 +1,8 @@
 import { sepolia } from 'viem/chains'
 
 export const chain = sepolia
-// ENSv2 Universal Resolver proxy on Sepolia
-export const UNIVERSAL_RESOLVER = '0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe' as const
+// ENSv2 UniversalResolverV2 on Sepolia; the long-lived 0xeEeE proxy still fronts v1 there, so v2 names need this one
+export const UNIVERSAL_RESOLVER = '0x5d25c1d6acbb71b7a28aa7899618a3412a8303e3' as const
 // ERC-8004 IdentityRegistry, same address on Sepolia and Hedera testnet
 export const IDENTITY_REGISTRY = '0x8004A818BFB912233c491871b3d84c89A494BD9e' as const
 export const MIRROR_NODE = 'https://testnet.mirrornode.hedera.com'
