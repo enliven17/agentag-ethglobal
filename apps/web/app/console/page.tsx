@@ -40,17 +40,33 @@ export default function Console() {
   )
 
   return (
-    <main ref={root} className="mx-auto max-w-3xl px-5 pb-32 pt-32">
-      <h1 className="text-5xl font-semibold tracking-[-0.04em] text-white">Owner console</h1>
-      <p className="mt-4 max-w-xl text-lg text-ink-2">Prove who you are with a passkey, vouch for your agent from your ENS name, then give it a budget.</p>
+    <main ref={root} className="grid gap-3 px-3 pb-24 pt-20 sm:px-4 lg:grid-cols-[1fr_1.25fr]">
+      <aside className="px relative overflow-hidden bg-deep p-8 text-white sm:p-12 lg:sticky lg:top-20 lg:h-[calc(100dvh-6rem)]">
+        <div className="relative flex h-full flex-col">
+          <h1 className="text-[clamp(2.8rem,4.6vw,5rem)] font-semibold leading-[0.92] tracking-[-0.05em]">
+            Own your agent.
+            <span className="block font-light text-pastel">No gas, no seed phrase.</span>
+          </h1>
+          <p className="mt-6 max-w-md text-lg leading-relaxed text-ink-2">Prove who you are with a passkey, vouch for your agent from your ENS name, then give it a budget.</p>
+          <ol className="mt-auto space-y-1 pt-10">
+            {['Passkey on this device', 'Vouch from your ENS name', 'Mandate signed on Sepolia'].map((t, i) => (
+              <li key={t} className="flex items-center gap-4 bg-white/4 px-5 py-4 odd:bg-white/6">
+                <span className="font-mono text-sm text-pastel/60">0{i + 1}</span>
+                <span className="flex-1 text-[15px]">{t}</span>
+                <span className={clsx('size-2.5', i === 0 && key ? 'bg-white' : 'bg-white/15')} />
+              </li>
+            ))}
+          </ol>
+        </div>
+      </aside>
       {!ready ? (
-        <div className="mt-10 space-y-4">
+        <div className="space-y-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="skeleton h-44 rounded-[var(--radius-card)]" />
+            <div key={i} className="skeleton px h-56" />
           ))}
         </div>
       ) : (
-        <div className="mt-10 space-y-4">
+        <div className="space-y-3">
           <PasskeyStep keyPair={key} owner={owner} onKey={setKey} />
           <LinkStep owner={owner} />
           <MandateStep keyPair={key} owner={owner} />
@@ -62,10 +78,10 @@ export default function Console() {
 
 function Step({ n, title, done, locked, children }: { n: number; title: string; done?: boolean; locked?: boolean; children: React.ReactNode }) {
   return (
-    <section data-step className={clsx('rounded-[var(--radius-card)] bg-card p-7 shadow-card transition-opacity duration-500', locked && 'pointer-events-none opacity-45')}>
+    <section data-step className={clsx('px bg-deep p-8 transition-opacity duration-500 sm:p-10', locked && 'pointer-events-none opacity-45')}>
       <div className="flex items-center gap-3">
-        <span className={clsx('grid size-8 place-items-center rounded-xl font-mono text-sm transition-colors duration-500', done ? 'bg-periwinkle text-white' : 'bg-surface-3 text-ink-2')}>{n}</span>
-        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+        <span className={clsx('px px-sm grid size-9 place-items-center font-mono text-sm transition-colors duration-500', done ? 'bg-periwinkle text-white' : 'bg-surface-3 text-ink-2')}>{n}</span>
+        <h2 className="text-2xl font-semibold tracking-tight text-white">{title}</h2>
       </div>
       <div className="mt-5">{children}</div>
     </section>
@@ -138,7 +154,7 @@ function LinkStep({ owner }: { owner: string | null }) {
           Check record
         </Button>
       </div>
-      {linked !== null && <p className={clsx('mt-3 text-sm', linked ? 'text-ok' : 'text-bad')}>{linked ? `${parent} vouches for your passkey.` : 'The record is missing or points to another owner.'}</p>}
+      {linked !== null && <p className={clsx('mt-3 text-sm', linked ? 'text-ok' : 'text-rec')}>{linked ? `${parent} vouches for your passkey.` : 'The record is missing or points to another owner.'}</p>}
     </Step>
   )
 }
@@ -222,7 +238,7 @@ function StatusLine({ status }: { status: Status }) {
   }, [status])
   if (status.kind === 'idle') return null
   return (
-    <div ref={ref} className={clsx('mt-4 flex items-center gap-3 rounded-2xl px-4 py-3 text-sm', status.kind === 'error' ? 'bg-bad/10 text-bad' : 'bg-pastel-2 text-white')}>
+    <div ref={ref} className={clsx('px px-sm mt-4 flex items-center gap-3 px-4 py-3 text-sm', status.kind === 'error' ? 'bg-rec/10 text-rec' : 'bg-white/8 text-white')}>
       {status.kind === 'busy' && <PixelMark radius={4} className="size-5 animate-spin [animation-duration:2.4s]" />}
       <span className="flex-1">{status.text}</span>
       {status.kind === 'done' && status.hash && (
@@ -246,7 +262,7 @@ function Input({ value, onChange, placeholder, mono }: { value: string; onChange
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       spellCheck={false}
-      className={clsx('h-11 w-full min-w-0 rounded-xl bg-card-2 px-4 text-sm outline-none ring-navy/30 transition-shadow duration-300 placeholder:text-ink-3 focus:ring-2', mono && 'font-mono')}
+      className={clsx('px px-sm h-12 w-full min-w-0 bg-white/6 px-4 text-[15px] outline-none transition-colors duration-300 placeholder:text-ink-3 focus:bg-white/12', mono && 'font-mono')}
     />
   )
 }
@@ -263,7 +279,7 @@ function Labelled({ label, className, children }: { label: string; className?: s
 function Field({ label, value, copy }: { label: string; value: string; copy?: boolean }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className="mt-4 rounded-2xl bg-card-2 p-4">
+    <div className="px px-sm mt-4 bg-white/6 p-4">
       <div className="flex items-center justify-between">
         <span className="text-xs text-ink-3">{label}</span>
         {copy && (
