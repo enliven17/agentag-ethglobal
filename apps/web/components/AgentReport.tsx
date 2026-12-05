@@ -46,11 +46,53 @@ export function AgentReport({ name }: { name: string }) {
 
   return (
     <main className="px-3 pb-24 pt-20 sm:px-4">
-      <div className="mb-3 max-w-xl">
-        <Lookup initial={name} />
-      </div>
+      <Header name={name} verdict={data?.verdict} failed={!!error} />
       {error ? <Failure message={error} /> : data ? <Report {...data} /> : <ReportSkeleton />}
     </main>
+  )
+}
+
+// The agent's name, big, with what it resolves to and the verdict; the next lookup sits beside it
+function Header({ name, verdict: v, failed }: { name: string; verdict?: Verdict; failed: boolean }) {
+  const [label, ...rest] = name.split('.')
+  const passed = v ? v.checks.filter((c) => c.ok).length : 0
+  return (
+    <section className="px mb-3 grid items-end gap-8 bg-deep p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="flex min-w-0 items-center gap-5 sm:gap-7">
+        <PixelMark radius={9} spin={!!v?.allowed} mono={!!v && !v.allowed} className={clsx('size-16 shrink-0 sm:size-20', v && !v.allowed && 'text-rec')} />
+        <div className="min-w-0">
+          <h1 className="truncate text-[clamp(2rem,4.4vw,3.6rem)] font-semibold leading-none tracking-[-0.04em] text-white">
+            {label}
+            {rest.length > 0 && <span className="font-light text-pastel">.{rest.join('.')}</span>}
+          </h1>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-2">
+            {v ? (
+              <span className={clsx('px px-sm px-3 py-1.5 font-medium', v.allowed ? 'bg-white text-navy' : 'bg-rec text-white')}>
+                {v.allowed ? 'Safe to transact with' : 'Do not transact'} · {passed} of {v.checks.length}
+              </span>
+            ) : failed ? (
+              <span className="px px-sm bg-rec px-3 py-1.5 font-medium text-white">Could not check</span>
+            ) : (
+              <span className="skeleton px px-sm h-8 w-48" />
+            )}
+            {v?.address && (
+              <a href={`https://sepolia.etherscan.io/address/${v.address}`} target="_blank" rel="noreferrer" className="font-mono hover:text-white">
+                {short(v.address)}
+              </a>
+            )}
+            {v && (
+              <span>
+                owned under <span className="font-mono text-white">{v.parent}</span>
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-sm text-ink-3">Check another agent</p>
+        <Lookup initial={name} />
+      </div>
+    </section>
   )
 }
 
@@ -58,14 +100,8 @@ function ReportSkeleton() {
   return (
     <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]" aria-busy>
       <div className="px bg-deep p-7">
-        <div className="flex items-center gap-4">
-          <div className="skeleton size-14 px px-sm" />
-          <div className="flex-1 space-y-2.5">
-            <div className="skeleton h-5 w-2/3" />
-            <div className="skeleton h-4 w-1/3" />
-          </div>
-        </div>
-        <div className="mt-8 space-y-2">
+        <div className="skeleton h-5 w-24" />
+        <div className="mt-6 space-y-2">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="skeleton h-11" style={{ animationDelay: `${i * 80}ms` }} />
           ))}
@@ -110,25 +146,9 @@ function Report({ verdict: v, topic, mandate }: Result) {
   return (
     <div ref={root} className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
       <section data-panel className="px bg-deep p-7">
-        <div className="flex items-center gap-4">
-          <PixelMark radius={9} mono={!v.allowed} className={clsx('size-14', !v.allowed && 'text-rec')} />
-          <div className="min-w-0">
-            <h1 className="truncate font-mono text-2xl font-semibold tracking-tight">{v.name}</h1>
-            <p className="text-sm text-ink-2">
-              {v.address ? (
-                <a href={`https://sepolia.etherscan.io/address/${v.address}`} target="_blank" rel="noreferrer" className="hover:text-white">
-                  {short(v.address)}
-                </a>
-              ) : (
-                'No address on this name'
-              )}
-              {' · owned under '}
-              <span className="font-mono">{v.parent}</span>
-            </p>
-          </div>
-        </div>
+        <h2 className="font-semibold tracking-tight">Checks</h2>
 
-        <ul className="mt-8 space-y-1">
+        <ul className="mt-5 space-y-1">
           {v.checks.map((c) => (
             <li key={c.id} data-check className="flex items-center gap-3 px-3 py-3 text-sm odd:bg-card-2">
               <span data-tick>
