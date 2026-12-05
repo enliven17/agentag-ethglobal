@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 loadEnvConfig(resolve(process.cwd(), '../..'))
 
 const config: NextConfig = {
-  transpilePackages: ['@mandate/core'],
+  transpilePackages: ['@mandote/core'],
 }
 
 export default config

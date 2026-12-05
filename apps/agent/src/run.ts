@@ -3,7 +3,7 @@ import { x402Client } from '@x402/core/client'
 import { ExactHederaScheme } from '@x402/hedera/exact/client'
 import { createClientHederaSigner, PrivateKey } from '@x402/hedera'
 import { privateKeyToAccount } from 'viem/accounts'
-import { agentMessage } from '@mandate/core'
+import { agentMessage } from '@mandote/core'
 
 const env = (k: string) => {
   const v = process.env[k]

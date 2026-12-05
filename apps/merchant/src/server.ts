@@ -3,7 +3,7 @@ import { paymentMiddleware } from '@x402/express'
 import { x402ResourceServer, HTTPFacilitatorClient } from '@x402/core/server'
 import { ExactHederaScheme } from '@x402/hedera/exact/server'
 import { verifyMessage, type Address } from 'viem'
-import { agentMessage, hederaEvmAddress, toJSON, verifyAgent, type Verdict } from '@mandate/core'
+import { agentMessage, hederaEvmAddress, toJSON, verifyAgent, type Verdict } from '@mandote/core'
 import { submit } from './hcs.ts'
 
 const env = (k: string) => {

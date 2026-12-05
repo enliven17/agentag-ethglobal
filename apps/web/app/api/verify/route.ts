@@ -1,5 +1,5 @@
 import { after } from 'next/server'
-import { toJSON, verifyAgent } from '@mandate/core'
+import { toJSON, verifyAgent } from '@mandote/core'
 import { serverEnv } from '@/lib/env'
 import { rememberAgent, topicEntries } from '@/lib/db'
 import { publishCheck } from '@/lib/live'

@@ -8,7 +8,7 @@
     "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
-    "@mandate/core": "workspace:*",
+    "@mandote/core": "workspace:*",
     "@hiero-ledger/sdk": "2.90.1",
     "viem": "^2.58.10"
   },

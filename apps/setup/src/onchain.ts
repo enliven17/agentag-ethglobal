@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { AccountCreateTransaction, Client, Hbar, PrivateKey, TopicCreateTransaction } from '@hiero-ledger/sdk'
 import { createPublicClient, createWalletClient, formatEther, http, type Hex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { chain, KEYS, mandateAbi, MIRROR_NODE, toJSON, verifyAgent } from '@mandate/core'
+import { chain, KEYS, mandateAbi, MIRROR_NODE, toJSON, verifyAgent } from '@mandote/core'
 import { readEnv, setEnv } from './env.ts'
 import { deployRegistry, deployResolver, makeSubname, registerEth, setRecords } from './ens.ts'
 import { decodeSoftKey, encodeSoftKey, newSoftKey, signDigest } from './passkey.ts'
@@ -38,7 +38,7 @@ const hedera = Client.forTestnet().setOperator(env.HEDERA_OPERATOR_ID, PrivateKe
 
 step('HCS topic for receipts and reports')
 if (!env.HCS_TOPIC_ID) {
-  const receipt = await (await new TopicCreateTransaction().setTopicMemo('mandate owner records').execute(hedera)).getReceipt(hedera)
+  const receipt = await (await new TopicCreateTransaction().setTopicMemo('mandote owner records').execute(hedera)).getReceipt(hedera)
   save({ HCS_TOPIC_ID: receipt.topicId!.toString() })
 }
 log(env.HCS_TOPIC_ID)
