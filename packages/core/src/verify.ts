@@ -2,6 +2,7 @@ import { createPublicClient, http, type Address, type PublicClient } from 'viem'
 import { normalize } from 'viem/ens'
 import { chain, KEYS, UNIVERSAL_RESOLVER } from './config.ts'
 import { mandateAbi } from './mandate.ts'
+import { PQ_ALG } from './pq.ts'
 import { readTopic, summarize, type Entry, type Reputation } from './reputation.ts'
 
 export type Check = { id: string; ok: boolean; label: string; detail?: string }
@@ -12,6 +13,7 @@ export type Verdict = {
   address: Address | null
   context: string | null
   endpoint: string | null
+  pq: string | null // post-quantum key commitment from ENS
   owner: string | null
   mandate: { cap: bigint; expiry: number; revoked: boolean; scope: string[] } | null
   reputation: Reputation | null
@@ -45,11 +47,12 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
   const ens = { universalResolverAddress: UNIVERSAL_RESOLVER }
   const text = (n: string, key: string) => client.getEnsText({ name: n, key, ...ens }).catch(() => null)
 
-  const [address, context, endpoint, linkedOwner] = await Promise.all([
+  const [address, context, endpoint, linkedOwner, pq] = await Promise.all([
     client.getEnsAddress({ name, ...ens }).catch(() => null),
     text(name, KEYS.context),
     text(name, KEYS.web),
     text(parent, KEYS.owner),
+    text(name, KEYS.pq),
   ])
 
   const raw = address
@@ -71,10 +74,11 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
     { id: 'mandate', ok: !!mandate && !mandate.revoked && mandate.expiry > now, label: 'Mandate is active', detail: mandate ? new Date(mandate.expiry * 1000).toISOString() : undefined },
     { id: 'scope', ok: !!mandate && inScope(mandate.scope, input.host), label: input.host ? `Allowed to pay ${input.host}` : 'Scope' },
     { id: 'budget', ok: !!mandate && (input.amount ?? 0n) <= remaining, label: 'Within spending cap', detail: `${remaining} left` },
+    { id: 'quantum', ok: !!pq?.startsWith(`${PQ_ALG}:`), label: 'Publishes a post-quantum signing key', detail: pq ?? undefined },
     { id: 'record', ok: !!reputation && !reputation.banned, label: 'Owner record is clean', detail: reputation ? `${reputation.receipts} payments, ${reputation.reporters} reporters` : undefined },
   ]
 
-  return { name, parent, address, context, endpoint, owner, mandate, reputation, checks, allowed: checks.every((c) => c.ok) }
+  return { name, parent, address, context, endpoint, pq, owner, mandate, reputation, checks, allowed: checks.every((c) => c.ok) }
 }
 
 // What an agent signs with its wallet key on every request, so a name cannot be borrowed

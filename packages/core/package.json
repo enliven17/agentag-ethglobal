@@ -11,6 +11,8 @@
     "test": "node --test --experimental-strip-types src/*.test.ts"
   },
   "dependencies": {
+    "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "^0.7.1",
     "viem": "^2.40.0"
   },
   "devDependencies": {

@@ -15,6 +15,8 @@ export const KEYS = {
   // set on the parent name (ayse.eth): the passkey owner id that speaks for this name
   owner: 'agent-owner',
   mandate: 'agent-mandate',
+  // on the agent name: commitment to its post-quantum signing key, e.g. ml-dsa-65:<sha3-256>
+  pq: 'agent-pq-key',
 } as const
 
 // ERC-7930 interop address for a 20-byte EVM address on chain `id`

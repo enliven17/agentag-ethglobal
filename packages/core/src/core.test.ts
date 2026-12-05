@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { interop, registrationKey } from './config.ts'
 import { summarize, parseMessage, type Entry } from './reputation.ts'
 import { inScope } from './verify.ts'
+import { pqCommit, pqKeys, pqSign, pqVerify } from './pq.ts'
 
 test('ERC-7930 matches the ENSIP-25 mainnet example', () => {
   assert.equal(interop(1, '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432'), '0x000100000101148004a169fb4a3325136eb29fa0ceb6d2e539a432')
@@ -39,4 +40,14 @@ test('scope matches hosts and subdomains', () => {
   assert.ok(inScope([], 'any.com'))
   assert.ok(inScope(['shop.example'], 'api.shop.example'))
   assert.ok(!inScope(['shop.example'], 'evilshop.example'))
+})
+
+test('ML-DSA signature checks against the ENS commitment', () => {
+  const { publicKey, secretKey } = pqKeys('11'.repeat(32))
+  const commit = pqCommit(publicKey)
+  const sig = pqSign(secretKey, 'hello')
+  assert.equal(pqVerify(commit, publicKey, 'hello', sig), true)
+  assert.equal(pqVerify(commit, publicKey, 'hello!', sig), false)
+  assert.equal(pqVerify(pqCommit(pqKeys('22'.repeat(32)).publicKey), publicKey, 'hello', sig), false)
+  assert.equal(pqVerify(null, publicKey, 'hello', sig), false)
 })
