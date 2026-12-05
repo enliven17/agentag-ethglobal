@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import SmoothScroll from '@/components/SmoothScroll'
 import { Splash } from '@/components/Splash'
 import { Nav } from '@/components/Nav'
+import { ConvexClientProvider } from '@/components/ConvexClientProvider'
 import './globals.css'
 
 const sans = Geist({ subsets: ['latin'], variable: '--font-geist' })
@@ -19,8 +20,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Splash />
         <SmoothScroll />
-        <Nav />
-        {children}
+        <ConvexClientProvider>
+          <Nav />
+          {children}
+        </ConvexClientProvider>
       </body>
     </html>
   )

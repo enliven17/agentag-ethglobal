@@ -3,6 +3,7 @@ import { Reveal } from '@/components/Reveal'
 import { Lookup } from '@/components/Lookup'
 import { HeroCard } from '@/components/HeroCard'
 import { PixelMark } from '@/components/PixelMark'
+import { LiveFeed } from '@/components/LiveFeed'
 
 const STEPS = [
   {
@@ -82,6 +83,12 @@ export default function Home() {
       </section>
 
       <Reveal className="mt-40">
+        <div data-reveal>
+          <LiveFeed title="Checks happening right now" />
+        </div>
+      </Reveal>
+
+      <Reveal className="mt-16">
         <div data-reveal className="flex flex-col items-start justify-between gap-8 rounded-[28px] bg-navy p-10 text-white sm:flex-row sm:items-center">
           <div>
             <h2 className="text-3xl font-semibold tracking-tight">Give your agent a name and a budget.</h2>

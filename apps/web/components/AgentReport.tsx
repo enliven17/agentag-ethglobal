@@ -8,6 +8,7 @@ import clsx from 'clsx'
 import { PixelMark } from './PixelMark'
 import { Tick } from './Tick'
 import { Lookup } from './Lookup'
+import { LiveFeed } from './LiveFeed'
 
 type Entry = { kind: 'receipt' | 'report'; name: string; host: string; amount?: string; reason?: string; reporter: string; at: string; seq: number }
 type Verdict = {
@@ -223,6 +224,9 @@ function Report({ verdict: v, topic, mandate }: Result) {
             <p className="mt-3 text-sm text-ink-2">Nothing to read without a mandate owner.</p>
           )}
         </section>
+        <div data-panel>
+          <LiveFeed name={v.name} title="Recent checks of this agent" />
+        </div>
         {!v.allowed && (
           <Link href="/console" data-panel className="block rounded-[var(--radius-card)] bg-pastel-2 p-6 text-sm text-navy transition-colors hover:bg-pastel/50">
             Is this your agent? Open the owner console to sign a mandate.
