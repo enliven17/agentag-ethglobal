@@ -10,7 +10,7 @@ const C = { navy: '#1b2d6b', deep: '#05081a', plate: '#0d1440', pastel: '#aebbe0
 const FONT = readFileSync(join(ROOT, 'fonts/Geist.woff2')).toString('base64')
 const fontFace = `<style>@font-face{font-family:Geist;src:url(data:font/woff2;base64,${FONT}) format('woff2');font-weight:100 900}</style>`
 
-// lowercase pixel letters, 7 rows tall (two ascender rows, five x-height rows)
+// lowercase pixel letters: two ascender rows, five x-height rows, then two descender rows for g
 const GLYPHS: Record<string, string[]> = {
   m: ['00000', '00000', '11110', '10101', '10101', '10101', '10101'],
   a: ['0000', '0000', '1110', '0001', '0111', '1001', '0111'],
@@ -19,6 +19,7 @@ const GLYPHS: Record<string, string[]> = {
   o: ['0000', '0000', '0110', '1001', '1001', '1001', '0110'],
   t: ['010', '010', '111', '010', '010', '010', '011'],
   e: ['0000', '0000', '0110', '1001', '1111', '1000', '0111'],
+  g: ['0000', '0000', '0111', '1001', '1001', '1001', '0111', '0001', '1110'],
 }
 
 type Px = { x: number; y: number; fill: string; s?: number }
@@ -38,12 +39,12 @@ function wordPx(fill: string, band = fill) {
   const k = 7 / ring.n
   const px: Px[] = ring.cells.map((c) => ({ x: c.x * k, y: c.y * k, fill: c.hot ? fill : band, s: k }))
   let x = 9
-  for (const ch of 'mandote') {
+  for (const ch of 'agentag') {
     const g = GLYPHS[ch]
     g.forEach((row, y) => [...row].forEach((v, i) => v === '1' && px.push({ x: x + i, y, fill })))
     x += g[0].length + 1
   }
-  return { w: x - 1, h: 7, px }
+  return { w: x - 1, h: 9, px }
 }
 
 const svg = (w: number, h: number, body: string, extra = '') =>
@@ -80,8 +81,8 @@ const themes = {
 for (const [name, t] of Object.entries(themes)) {
   if (name === 'navy') continue
   files[`logo/mark-${name}.svg`] = svg(300, 300, mark(300, t.hot, t.band))
-  const w = word(84, t.text, 0, 0, t.band)
-  files[`logo/wordmark-${name}.svg`] = svg(Math.ceil(w.width), 84, w.body)
+  const w = word(108, t.text, 0, 0, t.band)
+  files[`logo/wordmark-${name}.svg`] = svg(Math.ceil(w.width), 108, w.body)
 }
 files['logo/mark-mono.svg'] = svg(300, 300, mark(300, 'currentColor', 'currentColor'))
 
@@ -99,7 +100,7 @@ for (const [name, t] of Object.entries({ navy: themes.navy, dark: themes.dark })
 
 function banner(w: number, h: number, tagline: string, sub: string) {
   const wh = Math.min(h * 0.22, w * 0.075)
-  const l = word(wh, C.white, w * 0.07, h * 0.22, C.pastel)
+  const l = word((wh * 9) / 7, C.white, w * 0.07, h * 0.22, C.pastel)
   const textY = h * 0.22 + wh + h * 0.22
   const words =
     `<text x="${w * 0.07}" y="${textY}" font-family="Geist" font-weight="600" font-size="${h * 0.1}" letter-spacing="-0.03em" fill="${C.white}" shape-rendering="geometricPrecision">${tagline}</text>` +
