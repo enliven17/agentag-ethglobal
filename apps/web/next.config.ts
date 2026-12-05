@@ -6,6 +6,7 @@ const publicEnv = Object.fromEntries(Object.entries(rootEnv()).filter(([k]) => k
 
 const config: NextConfig = {
   transpilePackages: ['@mandote/core'],
+  devIndicators: false,
   env: publicEnv,
 }
 
