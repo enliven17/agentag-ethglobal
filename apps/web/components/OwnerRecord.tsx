@@ -54,7 +54,7 @@ export function OwnerRecord({ className }: { className?: string }) {
           <PixelMark radius={7} className="size-10" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-mono text-lg font-medium">ayse.eth</p>
+          <p className="truncate font-mono text-lg font-medium">melis.eth</p>
           <p className="truncate font-mono text-[11px] text-pastel/60">owner 0x3b9e…d02c · HCS 0.0.51203</p>
         </div>
         <div className="text-right">

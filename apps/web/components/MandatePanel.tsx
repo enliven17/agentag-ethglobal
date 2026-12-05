@@ -84,7 +84,7 @@ export function MandatePanel({ className }: { className?: string }) {
     <div className={clsx('px relative flex flex-col overflow-hidden p-7 text-white transition-colors duration-500', revoked ? 'bg-[#3a0d12]' : 'bg-navy', className)}>
       <canvas ref={canvas} className="pointer-events-none absolute -bottom-16 -right-16 size-72 opacity-40" aria-hidden />
 
-      <p className="relative font-mono text-sm text-pastel">shop.ayse.eth</p>
+      <p className="relative font-mono text-sm text-pastel">shop.melis.eth</p>
       <p className="relative mt-1 text-5xl font-semibold tracking-[-0.04em] tabular-nums">
         {revoked ? '0' : (CAP - spent).toFixed(1)}
         <span className="ml-2 text-xl font-light text-pastel">HBAR left</span>

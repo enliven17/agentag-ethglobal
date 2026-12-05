@@ -12,7 +12,7 @@ export const KEYS = {
   context: 'agent-context',
   web: 'agent-endpoint[web]',
   mcp: 'agent-endpoint[mcp]',
-  // set on the parent name (ayse.eth): the passkey owner id that speaks for this name
+  // set on the parent name (melis.eth): the passkey owner id that speaks for this name
   owner: 'agent-owner',
   mandate: 'agent-mandate',
   // on the agent name: commitment to its post-quantum signing key, e.g. ml-dsa-65:<sha3-256>

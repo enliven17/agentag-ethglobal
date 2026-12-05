@@ -105,7 +105,7 @@ function PasskeyStep({ keyPair, owner, onKey }: { keyPair: Passkey | null; owner
     <Step n={1} title="Create a passkey">
       <p className="text-sm text-ink-2">Your device keeps the private key. Face ID or a fingerprint unlocks it every time you sign.</p>
       <div className="mt-5 flex gap-2">
-        <Input value={label} onChange={setLabel} placeholder="Ayse Yilmaz" />
+        <Input value={label} onChange={setLabel} placeholder="Melis Yilmaz" />
         <Button
           busy={status.kind === 'busy'}
           disabled={!label.trim()}
@@ -139,7 +139,7 @@ function LinkStep({ owner }: { owner: string | null }) {
       </p>
       <Field label="Record to set" value={command} copy />
       <div className="mt-4 flex gap-2">
-        <Input value={parent} onChange={(v) => (setParent(v), setLinked(null))} placeholder="ayse.eth" mono />
+        <Input value={parent} onChange={(v) => (setParent(v), setLinked(null))} placeholder="melis.eth" mono />
         <Button
           variant="soft"
           disabled={!valid}
@@ -206,7 +206,7 @@ function MandateStep({ keyPair, owner }: { keyPair: Passkey | null; owner: `0x${
     <Step n={3} title="Give your agent a mandate" locked={!owner} done={status.kind === 'done'}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Labelled label="Agent name or address" className="sm:col-span-2">
-          <Input value={agent} onChange={setAgent} placeholder="shop.ayse.eth" mono />
+          <Input value={agent} onChange={setAgent} placeholder="shop.melis.eth" mono />
         </Labelled>
         <Labelled label="Spending cap in HBAR">
           <Input value={cap} onChange={(v) => setCap(v.replace(/[^\d.]/g, ''))} mono />

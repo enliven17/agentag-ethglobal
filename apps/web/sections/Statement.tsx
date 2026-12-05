@@ -14,7 +14,7 @@ const FEATURES = [
   {
     hud: 'Name',
     title: 'ENS gives the agent a name',
-    body: 'shop.ayse.eth lives under its owner. Text records say what it does and point at the owner id, so the name itself carries the proof.',
+    body: 'shop.melis.eth lives under its owner. Text records say what it does and point at the owner id, so the name itself carries the proof.',
     art: 'tree',
   },
   {

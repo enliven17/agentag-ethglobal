@@ -7,10 +7,10 @@ import { gsap, reducedMotion, splashDone, SplitText, useGSAP } from '@/lib/motio
 import { HeroScreen } from '@/components/HeroScreen'
 import { Magnetic } from '@/components/Magnetic'
 
-const COMMAND = 'pnpm agent shop.ayse.eth'
+const COMMAND = 'pnpm agent shop.melis.eth'
 
 const STATS = [
-  { k: 'Name, owner and record checked', v: 'shop.ayse.eth verified', tone: 'bg-white text-navy', Icon: () => <PixelGlyph cells={[[0, 2], [1, 3], [2, 2], [3, 1], [4, 0]]} /> },
+  { k: 'Name, owner and record checked', v: 'shop.melis.eth verified', tone: 'bg-white text-navy', Icon: () => <PixelGlyph cells={[[0, 2], [1, 3], [2, 2], [3, 1], [4, 0]]} /> },
   { k: 'Left on a one week mandate', v: '37.6 of 50 HBAR', tone: 'bg-periwinkle text-white', Icon: () => <PixelGlyph cells={[[0, 4], [1, 4], [1, 3], [2, 4], [2, 3], [2, 2], [3, 4], [3, 3], [3, 2], [3, 1]]} /> },
   { k: 'Two reports ban the owner', v: 'mallory.eth refused', tone: 'bg-rec text-white', Icon: () => <PixelGlyph cells={[[0, 0], [4, 0], [1, 1], [3, 1], [2, 2], [1, 3], [3, 3], [0, 4], [4, 4]]} /> },
 ]

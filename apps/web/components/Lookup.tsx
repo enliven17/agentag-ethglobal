@@ -22,7 +22,7 @@ export function Lookup({ initial = '' }: { initial?: string }) {
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="shop.ayse.eth"
+        placeholder="shop.melis.eth"
         spellCheck={false}
         autoCapitalize="none"
         aria-label="Agent ENS name"

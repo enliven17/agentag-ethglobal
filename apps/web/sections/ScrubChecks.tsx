@@ -9,8 +9,8 @@ import { PixelMark } from '@/components/PixelMark'
 // Pinned while you scroll: one payment request walks through every check a merchant runs.
 const CHECKS = [
   { label: 'Request signed by the agent key', detail: 'secp256k1 · 0x8a3f…c41d' },
-  { label: 'Name resolves on ENS', detail: 'shop.ayse.eth' },
-  { label: 'Owner ayse.eth vouches for it', detail: 'agent-owner record' },
+  { label: 'Name resolves on ENS', detail: 'shop.melis.eth' },
+  { label: 'Owner melis.eth vouches for it', detail: 'agent-owner record' },
   { label: 'Mandate is active', detail: 'expires in 6 days' },
   { label: 'Allowed to pay this site', detail: 'market.example' },
   { label: 'Within spending cap', detail: '12.4 of 50 HBAR' },
@@ -70,7 +70,7 @@ export function ScrubChecks() {
           <div className="flex items-center gap-4">
             <PixelMark radius={8} className={clsx('size-12 transition-colors', verdict === 'refused' && 'text-rec')} mono={verdict === 'refused'} />
             <div className="flex-1">
-              <p className="font-mono font-medium">{reported ? 'shop.mallory.eth' : 'shop.ayse.eth'}</p>
+              <p className="font-mono font-medium">{reported ? 'shop.mallory.eth' : 'shop.melis.eth'}</p>
               <p className="text-sm text-ink-3">GET /signal · 0.001 HBAR</p>
             </div>
             <span className="hud bg-rec px-2 py-1 text-white">402</span>

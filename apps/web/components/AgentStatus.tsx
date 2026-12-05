@@ -9,8 +9,8 @@ import { ringCells } from './PixelMark'
 const STATES = ['Checking', 'Verified', 'Checking', 'Refused'] as const
 type State = (typeof STATES)[number]
 const AGENTS: Record<State, { name: string; owner: string; checks: number }> = {
-  Checking: { name: 'research.ayse.eth', owner: 'ayse.eth', checks: 3 },
-  Verified: { name: 'shop.ayse.eth', owner: 'ayse.eth', checks: 7 },
+  Checking: { name: 'research.melis.eth', owner: 'melis.eth', checks: 3 },
+  Verified: { name: 'shop.melis.eth', owner: 'melis.eth', checks: 7 },
   Refused: { name: 'spam.mallory.eth', owner: 'mallory.eth', checks: 6 },
 }
 const { n, cells } = ringCells(9, true)
@@ -72,8 +72,8 @@ export function AgentStatus({ className }: { className?: string }) {
       </div>
       <dl className="mt-auto divide-y divide-line border-y border-line text-sm">
         {[
-          ['agent-context', bad ? 'Bulk data collector' : 'Buys market data for Ayse'],
-          ['agent-endpoint[web]', bad ? 'spam.example/a2a' : 'shop.ayse.dev/agent'],
+          ['agent-context', bad ? 'Bulk data collector' : 'Buys market data for Melis'],
+          ['agent-endpoint[web]', bad ? 'spam.example/a2a' : 'shop.melis.dev/agent'],
           ['agent-registration', 'ERC-8004 #167'],
         ].map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4 py-2.5">

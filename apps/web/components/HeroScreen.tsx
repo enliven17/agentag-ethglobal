@@ -10,8 +10,8 @@ import { ringCells } from '@/lib/ring'
 
 type Run = { agent: string; gates: [string, string, string]; bad: boolean }
 const RUNS: Run[] = [
-  { agent: 'shop.ayse.eth', gates: ['Owner ayse.eth', '37.6 of 50 HBAR', '0 reports'], bad: false },
-  { agent: 'data.ayse.eth', gates: ['Owner ayse.eth', '4.1 of 10 HBAR', '0 reports'], bad: false },
+  { agent: 'shop.melis.eth', gates: ['Owner melis.eth', '37.6 of 50 HBAR', '0 reports'], bad: false },
+  { agent: 'data.melis.eth', gates: ['Owner melis.eth', '4.1 of 10 HBAR', '0 reports'], bad: false },
   { agent: 'spam.mallory.eth', gates: ['Owner mallory.eth', '2.0 of 20 HBAR', '2 reports'], bad: true },
 ]
 const GATES = [

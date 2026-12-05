@@ -89,7 +89,7 @@ export default function Docs() {
                 been reported before. agentag answers those questions from public records the owner already controls.
               </p>
               <ul>
-                <li><strong>ENS names the agent.</strong> <M>shop.ayse.eth</M> resolves to the agent wallet, and the parent name vouches for the owner.</li>
+                <li><strong>ENS names the agent.</strong> <M>shop.melis.eth</M> resolves to the agent wallet, and the parent name vouches for the owner.</li>
                 <li><strong>A passkey proves the owner.</strong> The owner signs a spending mandate with Face ID or a security key. No seed phrase, no gas.</li>
                 <li><strong>A mandate sets the limits.</strong> Cap, allowed hosts and expiry live in the AgentMandate contract on Sepolia.</li>
                 <li><strong>Hedera keeps the record.</strong> Payments settle over x402 on Hedera and every receipt and report lands on an HCS topic. Reports attach to the owner, so a new wallet does not escape them.</li>
@@ -116,9 +116,9 @@ pnpm dev         # this site on :3000
                 title="Who reads what before an agent is paid"
                 height={440}
                 nodes={[
-                  { id: 'owner', x: 20, y: 40, title: 'Owner', sub: 'passkey, ayse.eth', tone: 'white' },
+                  { id: 'owner', x: 20, y: 40, title: 'Owner', sub: 'passkey, melis.eth', tone: 'white' },
                   { id: 'mandate', x: 380, y: 40, title: 'AgentMandate', sub: 'Sepolia' },
-                  { id: 'ens', x: 740, y: 40, title: 'ENSv2', sub: 'shop.ayse.eth' },
+                  { id: 'ens', x: 740, y: 40, title: 'ENSv2', sub: 'shop.melis.eth' },
                   { id: 'agent', x: 20, y: 300, title: 'Agent', sub: 'secp256k1 + ML-DSA', tone: 'white' },
                   { id: 'merchant', x: 380, y: 300, title: 'Merchant guard', sub: '9 checks' },
                   { id: 'hedera', x: 740, y: 300, title: 'Hedera', sub: 'x402 + HCS topic' },
@@ -267,11 +267,11 @@ if (!verdict.allowed || !signed || !pqSigned) return res.status(403).json({ verd
             <Section id="api" title="Verify API">
               <p>The site runs the same check for anyone. Responses are cached for 20 seconds and limited to 30 lookups a minute per address.</p>
               <Code>{`
-GET /api/verify?name=shop.ayse.eth&host=market.example&amount=100000
+GET /api/verify?name=shop.melis.eth&host=market.example&amount=100000
 
 {
   "verdict": {
-    "name": "shop.ayse.eth",
+    "name": "shop.melis.eth",
     "address": "0x9F36…818e",
     "pq": "ml-dsa-65:5b98bdec…0375",
     "mandate": { "cap": "5000000000", "scope": ["market.example"], "expiry": 1797084162 },
