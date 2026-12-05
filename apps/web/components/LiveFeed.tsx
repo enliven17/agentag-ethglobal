@@ -43,7 +43,7 @@ function Feed({ name }: { name?: string }) {
         <li key={r._id} data-id={r._id} className="flex items-center gap-3 rounded-xl px-2 py-3">
           <Tick ok={r.allowed} />
           <div className="min-w-0 flex-1">
-            <Link href={`/agent/${r.name}`} className="block truncate font-mono text-sm hover:text-navy">
+            <Link href={`/agent/${r.name}`} className="block truncate font-mono text-sm hover:text-white">
               {r.name}
             </Link>
             <p className={clsx('truncate text-xs', r.allowed ? 'text-ink-3' : 'text-bad')}>
@@ -64,8 +64,8 @@ function Feed({ name }: { name?: string }) {
 export function LiveFeed({ name, title }: { name?: string; title: string }) {
   if (!liveEnabled) return null
   return (
-    <section className="rounded-[var(--radius-card)] bg-card p-7 shadow-card">
-      <h2 className="font-semibold tracking-tight">{title}</h2>
+    <section className="px bg-plate p-7">
+      <h2 className="hud flex justify-between text-ink-3"><span>{title}</span><span className="text-rec">Live</span></h2>
       <div className="mt-4">
         <Feed name={name} />
       </div>

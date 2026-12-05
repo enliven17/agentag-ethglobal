@@ -40,7 +40,8 @@ export function ringCells(radius: number, full = false) {
   return { n, cells }
 }
 
-export function PixelMark({ radius = 14, className, mono = false, light = false }: { radius?: number; className?: string; mono?: boolean; light?: boolean }) {
+// the site is dark, so the hot band is always white
+export function PixelMark({ radius = 14, className, mono = false }: { radius?: number; className?: string; mono?: boolean; light?: boolean }) {
   const { n, cells } = ringCells(radius)
   return (
     <svg viewBox={`0 0 ${n} ${n}`} className={className} shapeRendering="crispEdges" aria-hidden>
@@ -53,7 +54,7 @@ export function PixelMark({ radius = 14, className, mono = false, light = false 
           y={c.y + 0.1}
           width={0.8}
           height={0.8}
-          fill={mono ? 'currentColor' : c.hot ? (light ? 'var(--color-plate)' : 'var(--color-navy)') : 'var(--color-pastel)'}
+          fill={mono ? 'currentColor' : c.hot ? '#ffffff' : 'var(--color-pastel)'}
         />
       ))}
     </svg>

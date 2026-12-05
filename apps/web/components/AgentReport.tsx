@@ -116,7 +116,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
             <h1 className="truncate font-mono text-xl font-semibold">{v.name}</h1>
             <p className="text-sm text-ink-2">
               {v.address ? (
-                <a href={`https://sepolia.etherscan.io/address/${v.address}`} target="_blank" rel="noreferrer" className="hover:text-navy">
+                <a href={`https://sepolia.etherscan.io/address/${v.address}`} target="_blank" rel="noreferrer" className="hover:text-white">
                   {short(v.address)}
                 </a>
               ) : (
@@ -140,7 +140,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
           ))}
         </ul>
 
-        <div data-verdict className={clsx('mt-6 flex items-center justify-between rounded-2xl px-5 py-4 text-white', v.allowed ? 'bg-navy' : 'bg-bad')}>
+        <div data-verdict className={clsx('mt-6 flex items-center justify-between rounded-2xl px-5 py-4 text-white', v.allowed ? 'bg-periwinkle' : 'bg-rec')}>
           <span className="font-medium">{v.allowed ? 'Safe to transact with' : 'Do not transact'}</span>
           <span className="text-sm opacity-80">{v.checks.filter((c) => c.ok).length} of {v.checks.length} checks</span>
         </div>
@@ -150,7 +150,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
             <h2 className="text-sm font-medium">What this agent says it does</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{v.context}</p>
             {v.endpoint && (
-              <a href={v.endpoint} target="_blank" rel="noreferrer" className="mt-3 inline-block font-mono text-xs text-navy hover:underline">
+              <a href={v.endpoint} target="_blank" rel="noreferrer" className="mt-3 inline-block font-mono text-xs text-white hover:underline">
                 {v.endpoint}
               </a>
             )}
@@ -163,10 +163,10 @@ function Report({ verdict: v, topic, mandate }: Result) {
           <h2 className="font-semibold tracking-tight">Mandate</h2>
           {v.mandate ? (
             <>
-              <p className="mt-5 text-3xl font-semibold tracking-tight text-navy">{hbar(spent)}</p>
+              <p className="mt-5 text-3xl font-semibold tracking-tight text-white">{hbar(spent)}</p>
               <p className="text-sm text-ink-2">spent of {hbar(cap)}</p>
               <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-pastel-2">
-                <div data-bar className="h-full rounded-full bg-navy" style={{ width: `${used}%` }} />
+                <div data-bar className="h-full rounded-full bg-periwinkle" style={{ width: `${used}%` }} />
               </div>
               <dl className="mt-6 grid grid-cols-2 gap-4 text-sm">
                 <div>
@@ -185,7 +185,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
                   </span>
                 ))}
               </div>
-              <a href={`https://sepolia.etherscan.io/address/${mandate}`} target="_blank" rel="noreferrer" className="mt-5 block text-xs text-ink-3 hover:text-navy">
+              <a href={`https://sepolia.etherscan.io/address/${mandate}`} target="_blank" rel="noreferrer" className="mt-5 block text-xs text-ink-3 hover:text-white">
                 Mandate contract {short(mandate)}
               </a>
             </>
@@ -197,7 +197,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
         <section data-panel className="rounded-[var(--radius-card)] bg-card p-7 shadow-card">
           <div className="flex items-baseline justify-between">
             <h2 className="font-semibold tracking-tight">Owner record</h2>
-            <a href={`https://hashscan.io/testnet/topic/${topic}`} target="_blank" rel="noreferrer" className="font-mono text-xs text-ink-3 hover:text-navy">
+            <a href={`https://hashscan.io/testnet/topic/${topic}`} target="_blank" rel="noreferrer" className="font-mono text-xs text-ink-3 hover:text-white">
               HCS {topic}
             </a>
           </div>
@@ -240,7 +240,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
 function Stat({ label, value, bad }: { label: string; value: number; bad?: boolean }) {
   return (
     <div className="rounded-2xl bg-card-2 p-4">
-      <p className={clsx('text-2xl font-semibold tracking-tight', bad ? 'text-bad' : 'text-navy')}>{value}</p>
+      <p className={clsx('text-2xl font-semibold tracking-tight', bad ? 'text-bad' : 'text-white')}>{value}</p>
       <p className="text-xs text-ink-3">{label}</p>
     </div>
   )

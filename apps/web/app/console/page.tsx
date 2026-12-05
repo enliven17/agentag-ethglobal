@@ -41,7 +41,7 @@ export default function Console() {
 
   return (
     <main ref={root} className="mx-auto max-w-3xl px-5 pb-32 pt-32">
-      <h1 className="text-5xl font-semibold tracking-[-0.04em] text-navy">Owner console</h1>
+      <h1 className="text-5xl font-semibold tracking-[-0.04em] text-white">Owner console</h1>
       <p className="mt-4 max-w-xl text-lg text-ink-2">Prove who you are with a passkey, vouch for your agent from your ENS name, then give it a budget.</p>
       {!ready ? (
         <div className="mt-10 space-y-4">
@@ -64,7 +64,7 @@ function Step({ n, title, done, locked, children }: { n: number; title: string; 
   return (
     <section data-step className={clsx('rounded-[var(--radius-card)] bg-card p-7 shadow-card transition-opacity duration-500', locked && 'pointer-events-none opacity-45')}>
       <div className="flex items-center gap-3">
-        <span className={clsx('grid size-8 place-items-center rounded-xl font-mono text-sm transition-colors duration-500', done ? 'bg-navy text-white' : 'bg-pastel-2 text-navy')}>{n}</span>
+        <span className={clsx('grid size-8 place-items-center rounded-xl font-mono text-sm transition-colors duration-500', done ? 'bg-periwinkle text-white' : 'bg-surface-3 text-ink-2')}>{n}</span>
         <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
       </div>
       <div className="mt-5">{children}</div>
@@ -222,7 +222,7 @@ function StatusLine({ status }: { status: Status }) {
   }, [status])
   if (status.kind === 'idle') return null
   return (
-    <div ref={ref} className={clsx('mt-4 flex items-center gap-3 rounded-2xl px-4 py-3 text-sm', status.kind === 'error' ? 'bg-bad/10 text-bad' : 'bg-pastel-2 text-navy')}>
+    <div ref={ref} className={clsx('mt-4 flex items-center gap-3 rounded-2xl px-4 py-3 text-sm', status.kind === 'error' ? 'bg-bad/10 text-bad' : 'bg-pastel-2 text-white')}>
       {status.kind === 'busy' && <PixelMark radius={4} className="size-5 animate-spin [animation-duration:2.4s]" />}
       <span className="flex-1">{status.text}</span>
       {status.kind === 'done' && status.hash && (
@@ -268,7 +268,7 @@ function Field({ label, value, copy }: { label: string; value: string; copy?: bo
         <span className="text-xs text-ink-3">{label}</span>
         {copy && (
           <button
-            className="text-xs text-navy hover:underline"
+            className="text-xs text-white hover:underline"
             onClick={() => {
               navigator.clipboard.writeText(value)
               setCopied(true)

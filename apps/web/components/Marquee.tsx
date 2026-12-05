@@ -28,7 +28,7 @@ export function Marquee({ items }: { items: string[] }) {
     <div ref={root} className="overflow-hidden py-7" aria-label={items.join(', ')}>
       <div data-track className="flex w-max items-center gap-10 whitespace-nowrap">
         {row.map((t, i) => (
-          <span key={i} className="flex items-center gap-10 text-[clamp(1.6rem,3.4vw,3rem)] font-semibold tracking-[-0.03em] text-navy">
+          <span key={i} className="flex items-center gap-10 text-[clamp(1.6rem,3.4vw,3rem)] font-semibold tracking-[-0.03em] text-white">
             {t}
             <span className="grid grid-cols-2 gap-[3px]" aria-hidden>
               {[0, 1, 2, 3].map((k) => (
