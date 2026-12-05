@@ -13,6 +13,8 @@ function migrate() {
       name text not null, host text not null, amount text, reason text, tx text, reporter text not null, at text not null,
       primary key (topic, seq))`,
     sql`create index if not exists hcs_entries_owner on hcs_entries (lower(owner))`,
+    sql`create table if not exists relay_log (id bigserial primary key, ip text not null, owner text not null, at timestamptz not null default now())`,
+    sql`create index if not exists relay_log_at on relay_log (at)`,
     sql`create table if not exists agents (
       name text primary key, parent text not null, address text, owner text, cap text, expiry bigint,
       revoked boolean, scope text, allowed boolean not null, checked_at timestamptz not null default now())`,
@@ -22,7 +24,17 @@ function migrate() {
 
 // Neon mirrors the HCS topic. Each read pulls only messages newer than the last stored sequence,
 // so verification stays fast however long the record grows. Without a database it reads the mirror node directly.
+const SYNC_EVERY = 15_000
+let cached: { topic: string; at: number; entries: Entry[] } | null = null
+
 export async function topicEntries(topic: string): Promise<Entry[]> {
+  if (cached?.topic === topic && Date.now() - cached.at < SYNC_EVERY) return cached.entries
+  const entries = await syncTopic(topic)
+  cached = { topic, at: Date.now(), entries }
+  return entries
+}
+
+async function syncTopic(topic: string): Promise<Entry[]> {
   if (!sql) return readTopic(topic)
   await migrate()
   const [{ last }] = (await sql`select coalesce(max(seq), 0) as last from hcs_entries where topic = ${topic}`) as { last: number }[]
@@ -54,4 +66,18 @@ export async function knownAgents(limit = 24) {
   if (!sql) return []
   await migrate()
   return (await sql`select name, parent, allowed, checked_at from agents order by checked_at desc limit ${limit}`) as { name: string; parent: string; allowed: boolean; checked_at: string }[]
+}
+
+// The relayer pays gas, so its quota is global and durable: per IP per hour and per owner per day
+export async function relayAllowed(ip: string, owner: string) {
+  if (!sql) return true
+  await migrate()
+  const [row] = (await sql`select
+      count(*) filter (where ip = ${ip} and at > now() - interval '1 hour') as by_ip,
+      count(*) filter (where owner = ${owner} and at > now() - interval '1 day') as by_owner,
+      count(*) filter (where at > now() - interval '1 hour') as total
+    from relay_log where at > now() - interval '1 day'`) as { by_ip: string; by_owner: string; total: string }[]
+  if (Number(row.by_ip) >= 6 || Number(row.by_owner) >= 12 || Number(row.total) >= 120) return false
+  await sql`insert into relay_log (ip, owner) values (${ip}, ${owner})`
+  return true
 }
