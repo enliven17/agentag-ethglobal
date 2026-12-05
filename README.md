@@ -1,0 +1,163 @@
+<p align="center">
+  <img src="brand/social/banner-x-1500.png" alt="mandote: know whose agent pays you, before the money moves" width="100%" />
+</p>
+
+<p align="center">
+  <b>Identity before payment for AI agents.</b><br />
+  ENS names the agent. A passkey proves the owner. A mandate sets the limits. Hedera keeps the record.<br />
+  Every request is signed twice, once with a post-quantum key.
+</p>
+
+<p align="center">
+  <img alt="ENSv2" src="https://img.shields.io/badge/ENSv2-Sepolia-1b2d6b?style=flat-square&labelColor=05081a" />
+  <img alt="Hedera" src="https://img.shields.io/badge/Hedera-HCS%20%2B%20x402-1b2d6b?style=flat-square&labelColor=05081a" />
+  <img alt="ML-DSA-65" src="https://img.shields.io/badge/ML--DSA--65-FIPS%20204-1b2d6b?style=flat-square&labelColor=05081a" />
+  <img alt="Passkeys" src="https://img.shields.io/badge/Passkeys-WebAuthn%20P--256-1b2d6b?style=flat-square&labelColor=05081a" />
+  <img alt="E2E" src="https://img.shields.io/badge/e2e-11%2F11%20live-aebbe0?style=flat-square&labelColor=05081a" />
+</p>
+
+<p align="center">
+  <img src="brand/readme/hero.png" alt="The mandote home page: an agent payment walking through the name, mandate and record checks" width="100%" />
+</p>
+
+## The problem
+
+AI agents now pay merchants on their own over x402. The merchant sees a wallet and nothing else: not who runs it, how much it may spend, or whether its owner was reported last week. A banned agent comes back tomorrow as a fresh wallet.
+
+## What mandote does
+
+Before an agent is paid, the merchant runs one check against public records the owner controls.
+
+| | Where it lives | What it proves |
+| --- | --- | --- |
+| **Name** | ENSv2 subname, `shop.ayse.eth` | Which wallet is the agent, and which owner vouches for it |
+| **Owner** | Passkey, P-256 checked on chain | A real person or company stands behind it, with no seed phrase |
+| **Mandate** | `AgentMandate` on Sepolia | Spending cap, allowed hosts, expiry. Gasless through a relayer |
+| **Record** | Hedera Consensus Service topic | Every receipt and report, tied to the owner, not the wallet |
+| **Signatures** | secp256k1 + ML-DSA-65 | The request comes from the agent, even against a quantum adversary |
+
+Two reports from different merchants ban the owner, and every agent they own is refused, including wallets created after the ban.
+
+<p align="center">
+  <img src="brand/readme/architecture.png" alt="Architecture: owner, AgentMandate, ENSv2, agent, merchant guard and Hedera" width="100%" />
+</p>
+
+## Post-quantum ready
+
+On December 2, 2026 the NSA told operators and vendors to speed up their move to post-quantum cryptography. A secp256k1 wallet signature is exactly what a capable quantum computer forges, and an agent that can spend money is worth forging. So mandote signs every agent request twice.
+
+<p align="center">
+  <img src="brand/readme/signatures.png" alt="Hybrid request signing: secp256k1 and ML-DSA-65 must both pass" width="100%" />
+</p>
+
+- **ML-DSA-65** from FIPS 204, NIST security category 3, via [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum).
+- **ENS holds a commitment, not the key.** `agent-pq-key` stores `ml-dsa-65:<sha3-256 of the key>`. The 1,952 byte key travels with each request.
+- **Crypto agile.** The algorithm name is part of the record, so a later scheme replaces it without touching the contract or resolver.
+- **Hybrid, not either.** Breaking secp256k1 alone, or ML-DSA alone, does not get an attacker paid.
+
+## See it
+
+<p align="center">
+  <img src="brand/readme/report.png" alt="Agent report for shop.agentowner-c06127.eth: all checks pass, mandate, owner record" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="brand/readme/mandate.png" alt="Issuing a mandate with a passkey and no gas" /></td>
+    <td width="50%"><img src="brand/readme/record.png" alt="Two reporters ban the owner" /></td>
+  </tr>
+  <tr>
+    <td>A passkey signs the mandate, a relayer pays the gas, the contract verifies WebAuthn.</td>
+    <td>Reports attach to the owner, so a new wallet is refused on arrival.</td>
+  </tr>
+</table>
+
+## Quickstart
+
+Needs Node 22+, pnpm, Foundry, some Sepolia ETH and testnet HBAR.
+
+```bash
+pnpm install
+pnpm keys        # relayer and Hedera operator key, prints the address to fund
+pnpm onchain     # HCS topic, agent wallet, AgentMandate, ENSv2 names, mandate, post-quantum key
+pnpm merchant    # x402 merchant on :4021 behind the identity guard
+pnpm agent       # the agent pays once, signed with both keys
+pnpm dev         # the site on :3000
+```
+
+Every setup step writes to `.env` and skips what is already done, so reruns are safe.
+
+## Tests
+
+```bash
+pnpm test        # unit tests in core and setup, plus forge tests for AgentMandate
+pnpm e2e         # the live stack: Sepolia, Hedera, merchant and site
+```
+
+The end to end suite runs against real networks and covers:
+
+| Case | Expect |
+| --- | --- |
+| Agent passes every on-chain check, the post-quantum record included | all checks ok |
+| No identity headers | `401` |
+| Stale timestamp | `401` |
+| Hybrid signed request | reaches the x402 paywall, `402` |
+| Wrong wallet signature with a good ML-DSA signature | `403`, key check fails |
+| Wallet signature alone | `403`, post-quantum check fails |
+| ML-DSA key that ENS does not commit to | `403` |
+| ML-DSA signature replayed on another path | `403` |
+| Name with no agent behind it | `403` |
+| Site pages and `/api/verify` | `200`, quantum check ok |
+| Agent pays on Hedera over x402 | settled, receipt on HCS |
+
+## Integrate as a merchant
+
+```ts
+import { agentMessage, pqVerify, verifyAgent } from '@mandote/core'
+
+const verdict = await verifyAgent({ name, mandateAddress, topicId, host, amount })
+const message = agentMessage(name, req.method, path, ts)
+const signed = await verifyMessage({ address: verdict.address, message, signature })
+const pqSigned = pqVerify(verdict.pq, pqKey, message, pqSig)
+
+if (!verdict.allowed || !signed || !pqSigned) return res.status(403).json({ verdict })
+```
+
+Agents send `x-agent-name`, `x-agent-ts`, `x-agent-sig`, `x-agent-pq-key` and `x-agent-pq-sig`. The full reference, with diagrams, is on the site at `/docs`.
+
+## ENS records
+
+| Record | On | Value |
+| --- | --- | --- |
+| `addr` | agent | Agent wallet, also the key of its Hedera account |
+| `agent-owner` | parent | Passkey owner id that speaks for the name |
+| `agent-pq-key` | agent | `ml-dsa-65:` and the SHA3-256 of the public key |
+| `agent-context` | agent | What the agent does |
+| `agent-endpoint[web]` | agent | Where the agent can be reached |
+| `agent-registration[…][id]` | agent | ENSIP-25 link to an ERC-8004 identity |
+
+## Deployments
+
+| Contract | Network | Address |
+| --- | --- | --- |
+| AgentMandate | Sepolia | `0x97920f091840a0a9aa57e7e86c7a5fe6f82dc506` |
+| UniversalResolverV2 | Sepolia | `0x5d25c1d6acbb71b7a28aa7899618a3412a8303e3` |
+| ETHRegistrar (ENSv2) | Sepolia | `0xabe76f6c8dfced81aa5a2bb8034202a7136b94ca` |
+| ERC-8004 IdentityRegistry | Sepolia, Hedera | `0x8004A818BFB912233c491871b3d84c89A494BD9e` |
+| HCS topic | Hedera testnet | `0.0.11746387` |
+
+Demo agent: `shop.agentowner-c06127.eth`.
+
+## Repo
+
+```
+apps/web        Next.js site: home, agent check, owner console, docs, verify API
+apps/merchant   x402 merchant with the identity guard
+apps/agent      paying agent, hybrid signatures
+apps/setup      keys, on-chain bring up, end to end tests
+packages/core   verifyAgent, ML-DSA helpers, HCS reputation
+contracts       AgentMandate (Foundry)
+brand           logo, icons, banners, all generated from code
+```
+
+<p align="center"><img src="brand/icon/app-icon-1024.png" alt="mandote" width="64" /></p>
