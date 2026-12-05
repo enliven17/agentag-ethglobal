@@ -19,7 +19,7 @@ export function Nav() {
   const root = useRef<HTMLElement>(null)
   useGSAP(() => {
     const show = gsap.quickTo(root.current, 'yPercent', { duration: 0.45, ease: 'power3.out' })
-    ScrollTrigger.create({ start: 120, end: 'max', onUpdate: (s) => show(s.direction === 1 ? -130 : 0), onLeaveBack: () => show(0) })
+    ScrollTrigger.create({ start: 120, end: 'max', onUpdate: (s) => show(s.direction === 1 && s.scroll() > 120 ? -130 : 0), onLeaveBack: () => show(0) })
   })
   return (
     <header ref={root} className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:px-6">
