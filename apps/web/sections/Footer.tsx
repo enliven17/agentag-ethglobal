@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { PixelMark } from '@/components/PixelMark'
 
-const STACK = ['ENSv2', 'Hedera HCS', 'x402', 'Passkeys', 'ERC-8004', 'Convex', 'Neon']
+const STACK = ['ENSv2', 'Hedera HCS', 'x402', 'Passkeys', 'ERC-8004']
 
 export function Footer() {
   return (
