@@ -59,7 +59,7 @@ export function Hero() {
           <HeroScreen className="size-full" />
         </div>
         <div className="relative flex h-full min-h-[calc(78vh-6rem)] flex-col justify-end">
-          <h1 data-hero-title className="max-w-[640px] text-[clamp(3rem,5.4vw,6rem)] font-semibold leading-[0.92] tracking-[-0.05em]">
+          <h1 data-hero-title className="max-w-[620px] text-[clamp(2.4rem,3.9vw,4.4rem)] font-semibold leading-[0.95] tracking-[-0.05em]">
             Know whose agent pays you.
             <span className="block font-light text-pastel">Before the money moves.</span>
           </h1>
