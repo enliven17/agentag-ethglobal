@@ -7,3 +7,5 @@ broadcast
 .env.local
 *.log
 dist
+next-env.d.ts
+*.tsbuildinfo

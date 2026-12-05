@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #1b2d6b;
+  --color-navy-2: #2a3f86;
+  --color-pastel: #aebbe0;
+  --color-pastel-2: #e4e9f6;
+  --color-window: #f1f1f3;
+  --color-card: #ffffff;
+  --color-card-2: #f6f6f7;
+  --color-ink: #1c1c1e;
+  --color-ink-2: #6e6e75;
+  --color-ink-3: #a0a0a8;
+  --color-line: rgba(0, 0, 0, 0.075);
+  --color-line-strong: rgba(0, 0, 0, 0.12);
+  --color-ok: #1f8a5b;
+  --color-bad: #d23b30;
+
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-card: 22px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px var(--color-line);
+  --shadow-pop: 0 18px 40px -18px rgba(27, 45, 107, 0.35), 0 0 0 1px var(--color-line);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  background: var(--color-window);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+}
+
+::selection {
+  background: var(--color-pastel);
+  color: var(--color-navy);
+}
+
+/* skeleton shimmer, a navy tint sweeping over pastel */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-pastel-2);
+  border-radius: 10px;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  animation: shimmer 1.4s var(--ease-out-soft) infinite;
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* elements GSAP reveals start hidden so there is no flash before hydration */
+[data-reveal] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .skeleton::after {
+    animation: none;
+  }
+}
