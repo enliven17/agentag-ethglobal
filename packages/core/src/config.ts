@@ -1,0 +1,29 @@
+import { sepolia } from 'viem/chains'
+
+export const chain = sepolia
+// ENSv2 Universal Resolver proxy on Sepolia
+export const UNIVERSAL_RESOLVER = '0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe' as const
+// ERC-8004 IdentityRegistry, same address on Sepolia and Hedera testnet
+export const IDENTITY_REGISTRY = '0x8004A818BFB912233c491871b3d84c89A494BD9e' as const
+export const MIRROR_NODE = 'https://testnet.mirrornode.hedera.com'
+
+// text record keys
+export const KEYS = {
+  context: 'agent-context',
+  web: 'agent-endpoint[web]',
+  mcp: 'agent-endpoint[mcp]',
+  // set on the parent name (ayse.eth): the passkey owner id that speaks for this name
+  owner: 'agent-owner',
+  mandate: 'agent-mandate',
+} as const
+
+// ERC-7930 interop address for a 20-byte EVM address on chain `id`
+export function interop(chainId: number, address: string) {
+  const cid = chainId.toString(16)
+  const ref = cid.length % 2 ? `0${cid}` : cid
+  const len = (ref.length / 2).toString(16).padStart(2, '0')
+  return `0x00010000${len}${ref}14${address.slice(2).toLowerCase()}`
+}
+
+export const registrationKey = (chainId: number, registry: string, agentId: string | number) =>
+  `agent-registration[${interop(chainId, registry)}][${agentId}]`
