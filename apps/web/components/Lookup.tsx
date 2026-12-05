@@ -17,7 +17,7 @@ export function Lookup({ initial = '' }: { initial?: string }) {
         setBusy(true)
         router.push(`/agent/${encodeURIComponent(name.trim().toLowerCase())}`)
       }}
-      className="flex items-center gap-2 rounded-full bg-card p-1.5 shadow-card transition-shadow duration-300 focus-within:shadow-pop"
+      className="px flex items-center gap-2 bg-white/8 p-1.5 transition-colors duration-300 focus-within:bg-white/12"
     >
       <input
         value={name}
@@ -26,7 +26,7 @@ export function Lookup({ initial = '' }: { initial?: string }) {
         spellCheck={false}
         autoCapitalize="none"
         aria-label="Agent ENS name"
-        className="min-w-0 flex-1 bg-transparent px-4 font-mono text-sm outline-none placeholder:text-ink-3"
+        className="h-12 min-w-0 flex-1 bg-transparent px-4 font-mono text-[15px] outline-none placeholder:text-ink-3"
       />
       <Button type="submit" disabled={!valid} busy={busy}>
         Check agent
