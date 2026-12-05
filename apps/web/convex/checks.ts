@@ -1,6 +1,8 @@
 import { mutation, query } from './_generated/server'
 import { v } from 'convex/values'
 
+const QUIET_MS = 30_000
+
 // Writers prove they are our server or a merchant we run with a shared secret
 export const record = mutation({
   args: {
@@ -15,7 +17,10 @@ export const record = mutation({
   },
   handler: async (ctx, { secret, ...check }) => {
     if (!process.env.INGEST_SECRET || secret !== process.env.INGEST_SECRET) throw new Error('unauthorized')
-    if (check.name.length > 255 || check.failed.length > 20) throw new Error('invalid check')
+    if (check.name.length > 255 || check.failed.length > 20 || (check.host?.length ?? 0) > 255) throw new Error('invalid check')
+    // skip repeats so the feed and every subscriber only wake up for real changes
+    const last = await ctx.db.query('checks').withIndex('by_name', (q) => q.eq('name', check.name)).order('desc').first()
+    if (last && last.allowed === check.allowed && last.source === check.source && last.host === check.host && Date.now() - last._creationTime < QUIET_MS) return
     await ctx.db.insert('checks', check)
   },
 })
