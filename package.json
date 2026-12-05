@@ -10,6 +10,7 @@
     "keys": "pnpm --filter setup keys",
     "onchain": "pnpm --filter setup onchain",
     "brand": "pnpm --filter setup exec tsx ../../brand/build.mts",
-    "e2e": "pnpm --filter setup exec tsx --test src/e2e.ts"
+    "e2e": "pnpm --filter setup exec tsx --test src/e2e.ts",
+    "soak": "pnpm --filter setup exec tsx src/soak.ts"
   }
 }
