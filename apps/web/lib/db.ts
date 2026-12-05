@@ -1,4 +1,5 @@
 import 'server-only'
+import './env'
 import { neon } from '@neondatabase/serverless'
 import { readTopic, type Entry, type Verdict } from '@mandote/core'
 

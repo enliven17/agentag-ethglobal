@@ -1,4 +1,5 @@
 import 'server-only'
+import './env'
 import { ConvexHttpClient } from 'convex/browser'
 import { api } from '@/convex/_generated/api'
 import type { Verdict } from '@mandote/core'

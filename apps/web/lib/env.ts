@@ -1,5 +1,9 @@
 import 'server-only'
+import { rootEnv } from './root-env'
 import type { Address } from 'viem'
+
+// local dev reads the repo-root .env; on Vercel these come from the project settings
+Object.assign(process.env, rootEnv())
 
 export function serverEnv() {
   const mandate = process.env.MANDATE_ADDRESS as Address | undefined

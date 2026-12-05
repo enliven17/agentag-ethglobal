@@ -1,12 +1,12 @@
 import type { NextConfig } from 'next'
-import { loadEnvConfig } from '@next/env'
-import { resolve } from 'node:path'
+import { rootEnv } from './lib/root-env'
 
-// one .env at the repo root serves the web app, the merchant and the agent
-loadEnvConfig(resolve(process.cwd(), '../..'))
+// public values from the repo-root .env are inlined at build; server values load at runtime in lib/env.ts
+const publicEnv = Object.fromEntries(Object.entries(rootEnv()).filter(([k]) => k.startsWith('NEXT_PUBLIC_')))
 
 const config: NextConfig = {
   transpilePackages: ['@mandote/core'],
+  env: publicEnv,
 }
 
 export default config
