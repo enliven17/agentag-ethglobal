@@ -9,7 +9,7 @@ export function Button({ variant = 'solid', busy, className, children, disabled,
       {...rest}
       disabled={disabled || busy}
       className={clsx(
-        'relative inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-[transform,background-color,box-shadow] duration-300 ease-[var(--ease-out-soft)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50',
+        'relative inline-flex h-11 shrink-0 items-center whitespace-nowrap justify-center gap-2 rounded-full px-5 text-sm font-medium transition-[transform,background-color,box-shadow] duration-300 ease-[var(--ease-out-soft)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50',
         variant === 'solid' && 'bg-navy text-white shadow-pop hover:bg-navy-2',
         variant === 'soft' && 'bg-pastel-2 text-navy hover:bg-pastel/60',
         variant === 'ghost' && 'text-ink-2 hover:bg-black/5 hover:text-ink',
