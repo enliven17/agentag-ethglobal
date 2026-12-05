@@ -3,6 +3,9 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { sepolia } from 'viem/chains'
 import { mandateAbi } from '@ethglobal/core'
 import { serverEnv } from '@/lib/env'
+import { relayAllowed } from '@/lib/db'
+import { allow, clientIp, tooMany } from '@/lib/limit'
+import { keccak256, encodeAbiParameters } from 'viem'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,11 +20,16 @@ function parseAuth(a: any) {
 // Submits a passkey-signed mandate so owners never need gas. The contract checks the signature;
 // simulating first means a bad signature costs the relayer nothing.
 export async function POST(req: Request) {
+  const ip = clientIp(req)
+  if (!allow(`relay:${ip}`, 3, 60_000)) return tooMany(60)
   const env = serverEnv()
   if (!env.relayerKey) return Response.json({ error: 'relayer is not configured' }, { status: 503 })
   const body = await req.json().catch(() => null)
   const auth = parseAuth(body?.auth)
   if (!body || !b32(body.qx) || !b32(body.qy) || !isAddress(body.agent) || !auth) return Response.json({ error: 'malformed request' }, { status: 400 })
+
+  const owner = keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'bytes32' }], [body.qx, body.qy]))
+  if (!(await relayAllowed(ip, owner))) return tooMany(3600)
 
   const account = privateKeyToAccount(env.relayerKey)
   const pub = createPublicClient({ chain: sepolia, transport: http(env.rpcUrl) })
