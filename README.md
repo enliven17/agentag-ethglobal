@@ -1,11 +1,17 @@
 <p align="center">
-  <img src="brand/social/banner-x-1500.png" alt="mandote: know whose agent pays you, before the money moves" width="100%" />
+  <img src="brand/social/banner-x-1500.png" alt="agentag: know whose agent pays you, before the money moves" width="100%" />
 </p>
 
 <p align="center">
   <b>Identity before payment for AI agents.</b><br />
   ENS names the agent. A passkey proves the owner. A mandate sets the limits. Hedera keeps the record.<br />
   Every request is signed twice, once with a post-quantum key.
+</p>
+
+<p align="center">
+  <a href="https://agentag-eth.vercel.app"><b>Live site</b></a> &nbsp;·&nbsp;
+  <a href="https://agentag-eth.vercel.app/docs"><b>Docs</b></a> &nbsp;·&nbsp;
+  <a href="https://agentag-eth.vercel.app/agent/shop.agentowner-c06127.eth"><b>Check the demo agent</b></a>
 </p>
 
 <p align="center">
@@ -17,20 +23,20 @@
 </p>
 
 <p align="center">
-  <img src="brand/readme/hero.png" alt="The mandote home page: an agent payment walking through the name, mandate and record checks" width="100%" />
+  <img src="brand/readme/hero.png" alt="The agentag home page: an agent payment walking through the name, mandate and record checks" width="100%" />
 </p>
 
 ## The problem
 
 AI agents now pay merchants on their own over x402. The merchant sees a wallet and nothing else: not who runs it, how much it may spend, or whether its owner was reported last week. A banned agent comes back tomorrow as a fresh wallet.
 
-## What mandote does
+## What agentag does
 
 Before an agent is paid, the merchant runs one check against public records the owner controls.
 
 | | Where it lives | What it proves |
 | --- | --- | --- |
-| **Name** | ENSv2 subname, `shop.ayse.eth` | Which wallet is the agent, and which owner vouches for it |
+| **Name** | ENSv2 subname, `shop.melis.eth` | Which wallet is the agent, and which owner vouches for it |
 | **Owner** | Passkey, P-256 checked on chain | A real person or company stands behind it, with no seed phrase |
 | **Mandate** | `AgentMandate` on Sepolia | Spending cap, allowed hosts, expiry. Gasless through a relayer |
 | **Record** | Hedera Consensus Service topic | Every receipt and report, tied to the owner, not the wallet |
@@ -44,7 +50,7 @@ Two reports from different merchants ban the owner, and every agent they own is 
 
 ## Post-quantum ready
 
-On December 2, 2026 the NSA told operators and vendors to speed up their move to post-quantum cryptography. A secp256k1 wallet signature is exactly what a capable quantum computer forges, and an agent that can spend money is worth forging. So mandote signs every agent request twice.
+On December 2, 2026 the NSA told operators and vendors to speed up their move to post-quantum cryptography. A secp256k1 wallet signature is exactly what a capable quantum computer forges, and an agent that can spend money is worth forging. So agentag signs every agent request twice.
 
 <p align="center">
   <img src="brand/readme/signatures.png" alt="Hybrid request signing: secp256k1 and ML-DSA-65 must both pass" width="100%" />
@@ -113,7 +119,7 @@ The end to end suite runs against real networks and covers:
 ## Integrate as a merchant
 
 ```ts
-import { agentMessage, pqVerify, verifyAgent } from '@mandote/core'
+import { agentMessage, pqVerify, verifyAgent } from '@agentag/core'
 
 const verdict = await verifyAgent({ name, mandateAddress, topicId, host, amount })
 const message = agentMessage(name, req.method, path, ts)
@@ -160,4 +166,4 @@ contracts       AgentMandate (Foundry)
 brand           logo, icons, banners, all generated from code
 ```
 
-<p align="center"><img src="brand/icon/app-icon-1024.png" alt="mandote" width="64" /></p>
+<p align="center"><img src="brand/icon/app-icon-1024.png" alt="agentag" width="64" /></p>
