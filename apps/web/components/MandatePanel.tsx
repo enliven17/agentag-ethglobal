@@ -99,7 +99,7 @@ export function MandatePanel({ className }: { className?: string }) {
           <span key={i} className={clsx('aspect-square transition-colors duration-500', revoked ? 'bg-rec/40' : i < used ? 'bg-pastel' : 'bg-white/12')} />
         ))}
       </div>
-      <div className="hud relative mt-2 flex justify-between !text-[10px] text-pastel/70">
+      <div className="hud relative mt-2 flex justify-between text-pastel/70">
         <span>{spent.toFixed(1)} spent</span>
         <span>Cap {CAP}</span>
       </div>

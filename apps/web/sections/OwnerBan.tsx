@@ -73,7 +73,7 @@ export function OwnerBan() {
                     <p className="truncate font-mono text-[12px] font-medium">{a.name}</p>
                     <p className="font-mono text-[11px] opacity-70">{a.wallet}</p>
                   </div>
-                  <p data-agent-status className="hud invisible mt-2 !text-[10px] text-rec">
+                  <p data-agent-status className="hud invisible mt-2 text-rec">
                     Refused
                   </p>
                 </div>
@@ -81,13 +81,13 @@ export function OwnerBan() {
             </div>
             <div data-new className="px px-sm mt-4 flex items-center justify-between bg-rec/10 px-4 py-3">
               <span className="font-mono text-[12px] text-rec">new wallet 0x02aa…f19c</span>
-              <span className="hud !text-[10px] text-rec">Refused on arrival</span>
+              <span className="hud text-rec">Refused on arrival</span>
             </div>
           </div>
           <div className="space-y-2">
             {REPORTS.map((r, i) => (
               <div key={r.seq} data-report={i} className="px px-sm bg-deep p-4 text-white">
-                <p className="hud !text-[10px] text-pastel/70">Report #{r.seq}</p>
+                <p className="hud text-pastel/70">Report #{r.seq}</p>
                 <p className="mt-2 text-sm">{r.reason}</p>
                 <p className="mt-1 font-mono text-[11px] text-pastel">{r.from}</p>
               </div>

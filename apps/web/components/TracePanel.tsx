@@ -158,7 +158,7 @@ export function TracePanel({ className }: { className?: string }) {
 function Row({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <>
-      <span className="hud self-center !text-[10px] text-ink-3">{name}</span>
+      <span className="hud self-center text-ink-3">{name}</span>
       <div className="relative h-6 bg-card-2">{children}</div>
     </>
   )

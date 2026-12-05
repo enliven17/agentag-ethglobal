@@ -58,7 +58,7 @@ export function OwnerRecord({ className }: { className?: string }) {
           <p className="truncate font-mono text-[11px] text-pastel/60">owner 0x3b9e…d02c · HCS 0.0.51203</p>
         </div>
         <div className="text-right">
-          <p className="hud !text-[10px] text-pastel/60">Reports</p>
+          <p className="hud text-pastel/60">Reports</p>
           <div className="mt-1.5 flex justify-end gap-1" aria-label={`0 of ${THRESHOLD} reports before a ban`}>
             {Array.from({ length: THRESHOLD }, (_, i) => (
               <span key={i} className="size-3 border border-pastel/40" />
@@ -74,7 +74,7 @@ export function OwnerRecord({ className }: { className?: string }) {
           ['Standing', 'Clean'],
         ].map(([k, v]) => (
           <div key={k} className="px-5 py-4">
-            <p className="hud !text-[10px] text-pastel/60">{k}</p>
+            <p className="hud text-pastel/60">{k}</p>
             <p className="mt-1 text-[1.65rem] font-semibold leading-none tracking-tight tabular-nums">{v}</p>
           </div>
         ))}
@@ -82,7 +82,7 @@ export function OwnerRecord({ className }: { className?: string }) {
 
       <div className="p-6 pb-4">
         <div className="flex items-baseline justify-between">
-          <p className="hud !text-[10px] text-pastel/60">Spend · 14 days</p>
+          <p className="hud text-pastel/60">Spend · 14 days</p>
           <p className="font-mono text-[12px] tabular-nums">
             <span className="text-white">{(DAYS[day] * 0.1).toFixed(1)} HBAR</span>
             <span className="ml-2 text-pastel/50">{day === DAYS.length - 1 ? 'today' : `${DAYS.length - 1 - day}d ago`}</span>
@@ -111,7 +111,7 @@ export function OwnerRecord({ className }: { className?: string }) {
       <ul ref={list} className="mt-auto border-t border-white/8 px-3 py-2 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]">
         {msgs.map((m) => (
           <li key={m.seq} className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 px-3 py-2.5 text-sm">
-            <span className={clsx('hud px-1.5 py-0.5 !text-[9px]', m.kind === 'report' ? 'bg-rec text-white' : 'bg-white/8 text-pastel')}>{m.kind === 'report' ? 'RPT' : 'RCT'}</span>
+            <span className={clsx('px-1.5 py-0.5 font-mono text-[10px] tracking-wide', m.kind === 'report' ? 'bg-rec text-white' : 'bg-white/8 text-pastel')}>{m.kind === 'report' ? 'RPT' : 'RCT'}</span>
             <span className={clsx('truncate', m.kind === 'report' && 'text-rec')}>{m.kind === 'report' ? `Report on ${m.host}` : m.host}</span>
             <span className="font-mono text-[12px] tabular-nums text-white/90">{m.kind === 'report' ? 'other owner' : `${m.text} HBAR`}</span>
             <span className="w-14 text-right font-mono text-[11px] tabular-nums text-pastel/40">{m.age < 60 ? `${m.age}s` : `${Math.floor(m.age / 60)}m`}</span>

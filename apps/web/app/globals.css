@@ -103,10 +103,11 @@ body {
 
 /* corner readouts on panels */
 .hud {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1.3;
 }
 
 @keyframes chip {
