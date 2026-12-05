@@ -8,7 +8,7 @@ export default function AgentIndex() {
   return (
     <main className="px-3 pb-24 pt-20 sm:px-4">
       <Reveal>
-        <section data-reveal className="px relative grid min-h-[72vh] items-end gap-12 overflow-hidden bg-deep p-8 text-white sm:p-12 lg:grid-cols-[1.2fr_1fr]">
+        <section data-reveal className="px relative grid min-h-[72vh] items-end gap-12 overflow-hidden bg-deep p-6 text-white sm:p-12 lg:grid-cols-[1.2fr_1fr]">
           <div className="relative">
             <h1 className="text-[clamp(3rem,5.4vw,6rem)] font-semibold leading-[0.92] tracking-[-0.05em]">
               Check an agent.

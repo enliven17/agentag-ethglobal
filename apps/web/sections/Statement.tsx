@@ -42,7 +42,7 @@ export function Statement() {
 
   return (
     <section ref={root} className="mx-auto max-w-[1440px] overflow-hidden px-4 py-36 sm:px-6">
-      <h2 className="text-[clamp(3rem,9vw,9rem)] font-semibold leading-[0.9] tracking-[-0.05em] text-white">
+      <h2 className="text-[clamp(2.6rem,9vw,9rem)] font-semibold leading-[0.9] tracking-[-0.05em] text-white">
         <span data-line="1" className="block">
           Agents pay.
         </span>

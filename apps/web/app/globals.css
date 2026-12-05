@@ -152,3 +152,6 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .ring-spin { animation: none; }
 }
+
+/* grid items may shrink below their content, so long names never push a card past the screen */
+.grid > * { min-width: 0; }
