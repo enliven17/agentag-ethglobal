@@ -121,3 +121,23 @@ body {
 html[data-splash-seen] .splash {
   display: none;
 }
+
+/* thin, quiet scrollbar */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(174, 187, 224, 0.22) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(174, 187, 224, 0.22);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(174, 187, 224, 0.4);
+}
