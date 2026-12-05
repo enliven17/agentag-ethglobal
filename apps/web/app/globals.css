@@ -1,6 +1,13 @@
 @import "tailwindcss";
 
 @theme {
+  --color-page: #e6e9f2;
+  --color-plate: #ffffff;
+  --color-edge: #e7eaf0;
+  --color-periwinkle: #5b6cc4;
+  --color-deep: #0e1640;
+  --color-deeper: #0a1033;
+  --color-rec: #ef2b2d;
   --color-navy: #1b2d6b;
   --color-navy-2: #2a3f86;
   --color-pastel: #aebbe0;
@@ -26,7 +33,7 @@
 }
 
 html {
-  background: var(--color-window);
+  background: var(--color-page);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -74,5 +81,34 @@ body {
   }
   .skeleton::after {
     animation: none;
+  }
+}
+
+/* stepped pixel corners, the panel shape of the brand */
+.px {
+  --s: 6px;
+  clip-path: polygon(
+    0 calc(var(--s) * 2), var(--s) calc(var(--s) * 2), var(--s) var(--s), calc(var(--s) * 2) var(--s), calc(var(--s) * 2) 0,
+    calc(100% - var(--s) * 2) 0, calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s)) var(--s), calc(100% - var(--s)) calc(var(--s) * 2), 100% calc(var(--s) * 2),
+    100% calc(100% - var(--s) * 2), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s)) calc(100% - var(--s)), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--s) * 2) 100%,
+    calc(var(--s) * 2) 100%, calc(var(--s) * 2) calc(100% - var(--s)), var(--s) calc(100% - var(--s)), var(--s) calc(100% - var(--s) * 2), 0 calc(100% - var(--s) * 2)
+  );
+}
+.px-sm {
+  --s: 3px;
+}
+
+/* corner readouts on panels */
+.hud {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+@keyframes chip {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }
