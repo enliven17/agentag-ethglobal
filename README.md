@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="brand/social/banner-x-1500.png" alt="agentag: know whose agent pays you, before the money moves" width="100%" />
+  <img src="brand/screens/banner.png" alt="agentag: know whose agent pays you, before the money moves" width="100%" />
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <img src="brand/readme/hero.png" alt="The agentag home page: an agent payment walking through the name, mandate and record checks" width="100%" />
+  <img src="brand/screens/hero.png" alt="The agentag home page: an agent payment walking through the name, mandate and record checks" width="100%" />
 </p>
 
 ## The problem
@@ -45,7 +45,7 @@ Before an agent is paid, the merchant runs one check against public records the 
 Two reports from different merchants ban the owner, and every agent they own is refused, including wallets created after the ban.
 
 <p align="center">
-  <img src="brand/readme/architecture.png" alt="Architecture: owner, AgentMandate, ENSv2, agent, merchant guard and Hedera" width="100%" />
+  <img src="brand/screens/architecture.png" alt="Architecture: owner, AgentMandate, ENSv2, agent, merchant guard and Hedera" width="100%" />
 </p>
 
 ## Post-quantum ready
@@ -53,7 +53,7 @@ Two reports from different merchants ban the owner, and every agent they own is 
 On December 2, 2026 the NSA told operators and vendors to speed up their move to post-quantum cryptography. A secp256k1 wallet signature is exactly what a capable quantum computer forges, and an agent that can spend money is worth forging. So agentag signs every agent request twice.
 
 <p align="center">
-  <img src="brand/readme/signatures.png" alt="Hybrid request signing: secp256k1 and ML-DSA-65 must both pass" width="100%" />
+  <img src="brand/screens/signatures.png" alt="Hybrid request signing: secp256k1 and ML-DSA-65 must both pass" width="100%" />
 </p>
 
 - **ML-DSA-65** from FIPS 204, NIST security category 3, via [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum).
@@ -64,13 +64,13 @@ On December 2, 2026 the NSA told operators and vendors to speed up their move to
 ## See it
 
 <p align="center">
-  <img src="brand/readme/report.png" alt="Agent report for shop.agentowner-c06127.eth: all checks pass, mandate, owner record" width="100%" />
+  <img src="brand/screens/report.png" alt="Agent report for shop.agentowner-c06127.eth: all checks pass, mandate, owner record" width="100%" />
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="brand/readme/mandate.png" alt="Issuing a mandate with a passkey and no gas" /></td>
-    <td width="50%"><img src="brand/readme/record.png" alt="Two reporters ban the owner" /></td>
+    <td width="50%"><img src="brand/screens/mandate.png" alt="Issuing a mandate with a passkey and no gas" /></td>
+    <td width="50%"><img src="brand/screens/record.png" alt="Two reporters ban the owner" /></td>
   </tr>
   <tr>
     <td>A passkey signs the mandate, a relayer pays the gas, the contract verifies WebAuthn.</td>
