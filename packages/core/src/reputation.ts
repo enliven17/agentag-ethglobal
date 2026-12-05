@@ -39,9 +39,9 @@ export function parseMessage(m: { message: string; payer_account_id: string; con
   }
 }
 
-export async function readTopic(topicId: string, mirror = MIRROR_NODE): Promise<Entry[]> {
+export async function readTopic(topicId: string, mirror = MIRROR_NODE, afterSeq = 0): Promise<Entry[]> {
   const entries: Entry[] = []
-  let next: string | null = `/api/v1/topics/${topicId}/messages?limit=100&order=asc`
+  let next: string | null = `/api/v1/topics/${topicId}/messages?limit=100&order=asc${afterSeq ? `&sequencenumber=gt:${afterSeq}` : ''}`
   for (let page = 0; next && page < 20; page++) {
     const res = await fetch(mirror + next)
     if (!res.ok) throw new Error(`mirror node ${res.status} for topic ${topicId}`)
