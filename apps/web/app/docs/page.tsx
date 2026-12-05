@@ -3,7 +3,7 @@ import { DocsNav, type DocGroup } from '@/components/docs/DocsNav'
 import { Diagram } from '@/components/docs/Diagram'
 import { Footer } from '@/sections/Footer'
 
-export const metadata: Metadata = { title: 'Docs · mandote', description: 'How mandote checks an AI agent before it pays: ENS names, passkey mandates, hybrid post-quantum signatures and owner records on Hedera.' }
+export const metadata: Metadata = { title: 'Docs · agentag', description: 'How agentag checks an AI agent before it pays: ENS names, passkey mandates, hybrid post-quantum signatures and owner records on Hedera.' }
 
 const GROUPS: DocGroup[] = [
   { group: 'Getting started', items: [{ id: 'overview', title: 'Overview' }, { id: 'quickstart', title: 'Quickstart' }] },
@@ -86,7 +86,7 @@ export default function Docs() {
             <Section id="overview" title="Overview">
               <p>
                 AI agents now pay for things on their own over x402. A merchant sees a wallet and nothing else: not who runs it, how much it is allowed to spend, or whether its owner has
-                been reported before. mandote answers those questions from public records the owner already controls.
+                been reported before. agentag answers those questions from public records the owner already controls.
               </p>
               <ul>
                 <li><strong>ENS names the agent.</strong> <M>shop.ayse.eth</M> resolves to the agent wallet, and the parent name vouches for the owner.</li>
@@ -207,7 +207,7 @@ pnpm dev         # this site on :3000
                   [<M key="b">x-agent-ts</M>, 'Unix seconds, rejected after five minutes'],
                   [<M key="c">x-agent-sig</M>, 'EIP-191 signature from the agent wallet'],
                   [<M key="d">x-agent-pq-key</M>, 'ML-DSA-65 public key, base64'],
-                  [<M key="e">x-agent-pq-sig</M>, 'ML-DSA-65 signature over the same message, base64, context "mandote"'],
+                  [<M key="e">x-agent-pq-sig</M>, 'ML-DSA-65 signature over the same message, base64, context "agentag"'],
                 ]}
               />
             </Section>
@@ -239,7 +239,7 @@ pnpm dev         # this site on :3000
             <Section id="merchant" title="Merchant guard">
               <p>The guard runs before the x402 paywall. It verifies the agent, both signatures and the owner record, then checks that the Hedera account paying holds the same key as the ENS address.</p>
               <Code>{`
-import { agentMessage, pqVerify, verifyAgent } from '@mandote/core'
+import { agentMessage, pqVerify, verifyAgent } from '@agentag/core'
 
 const verdict = await verifyAgent({ name, mandateAddress, topicId, host, amount })
 const message = agentMessage(name, req.method, path, ts)

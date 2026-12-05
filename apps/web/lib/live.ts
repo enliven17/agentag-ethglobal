@@ -2,7 +2,7 @@ import 'server-only'
 import './env'
 import { ConvexHttpClient } from 'convex/browser'
 import { api } from '@/convex/_generated/api'
-import type { Verdict } from '@mandote/core'
+import type { Verdict } from '@agentag/core'
 
 const client = process.env.NEXT_PUBLIC_CONVEX_URL ? new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL) : null
 

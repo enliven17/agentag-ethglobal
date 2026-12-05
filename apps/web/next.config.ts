@@ -5,7 +5,7 @@ import { rootEnv } from './lib/root-env'
 const publicEnv = Object.fromEntries(Object.entries(rootEnv()).filter(([k]) => k.startsWith('NEXT_PUBLIC_')))
 
 const config: NextConfig = {
-  transpilePackages: ['@mandote/core'],
+  transpilePackages: ['@agentag/core'],
   devIndicators: false,
   env: publicEnv,
 }

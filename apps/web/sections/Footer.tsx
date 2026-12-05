@@ -21,7 +21,7 @@ export function Footer() {
               <Link href="/docs" className="block text-ink-2 hover:text-white">Docs</Link>
             </div>
             <div className="space-y-2">
-              <a href="https://github.com/enliven17/mandate-ethglobal" target="_blank" rel="noreferrer" className="block text-ink-2 hover:text-white">Source</a>
+              <a href="https://github.com/enliven17/agentag-ethglobal" target="_blank" rel="noreferrer" className="block text-ink-2 hover:text-white">Source</a>
               <a href="https://docs.ens.domains/ensip/25" target="_blank" rel="noreferrer" className="block text-ink-2 hover:text-white">ENSIP-25</a>
             </div>
           </nav>

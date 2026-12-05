@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { privateKeyToAccount } from 'viem/accounts'
-import { agentMessage, pqCommit, pqKeys, pqSign, verifyAgent, type Check } from '@mandote/core'
+import { agentMessage, pqCommit, pqKeys, pqSign, verifyAgent, type Check } from '@agentag/core'
 import { readEnv } from './env.ts'
 
 const env = readEnv()

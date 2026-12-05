@@ -83,6 +83,6 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
 
 // What an agent signs with its wallet key on every request, so a name cannot be borrowed
 export const agentMessage = (name: string, method: string, path: string, ts: string | number) =>
-  `mandote agent request\n${name}\n${method.toUpperCase()} ${path}\n${ts}`
+  `agentag agent request\n${name}\n${method.toUpperCase()} ${path}\n${ts}`
 
 export const toJSON = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? x.toString() : x))

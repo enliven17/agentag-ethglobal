@@ -6,7 +6,7 @@ import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 // ML-DSA-65 (FIPS 204). The 1952 byte public key travels with each request; ENS only holds its
 // SHA3-256 commitment, prefixed with the algorithm so a later scheme can replace it.
 export const PQ_ALG = 'ml-dsa-65'
-const CONTEXT = new TextEncoder().encode('mandote')
+const CONTEXT = new TextEncoder().encode('agentag')
 
 export function pqKeys(seedHex: string) {
   const seed = hexToBytes(seedHex.replace(/^0x/, ''))

@@ -10,12 +10,12 @@ importers:
 
   apps/agent:
     dependencies:
+      '@agentag/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@hiero-ledger/sdk':
         specifier: 2.90.1
         version: 2.90.1
-      '@mandote/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@x402/core':
         specifier: ^2.33.0
         version: 2.33.0
@@ -41,12 +41,12 @@ importers:
 
   apps/merchant:
     dependencies:
+      '@agentag/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@hiero-ledger/sdk':
         specifier: 2.90.1
         version: 2.90.1
-      '@mandote/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@x402/core':
         specifier: ^2.33.0
         version: 2.33.0
@@ -78,12 +78,12 @@ importers:
 
   apps/setup:
     dependencies:
+      '@agentag/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@hiero-ledger/sdk':
         specifier: 2.90.1
         version: 2.90.1
-      '@mandote/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       viem:
         specifier: ^2.58.10
         version: 2.58.10(typescript@7.0.2)(zod@4.6.7)
@@ -100,12 +100,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@agentag/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@gsap/react':
         specifier: ^2.1.2
         version: 2.1.2(gsap@3.15.1)(react@19.3.1)
-      '@mandote/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@neondatabase/serverless':
         specifier: ^1.2.2
         version: 1.2.2
