@@ -112,3 +112,8 @@ body {
     transform: translateY(6px);
   }
 }
+
+/* set before first paint by the inline script in layout, so returning visitors never see the splash */
+html[data-splash-seen] .splash {
+  display: none;
+}

@@ -15,12 +15,14 @@ const seen = () => {
 // The ring assembles cell by cell from the outside in, the name rises, then the screen splits open.
 export function Splash() {
   const root = useRef<HTMLDivElement>(null)
-  const [skip] = useState(() => typeof window === 'undefined' || seen() || reducedMotion())
-  const [gone, setGone] = useState(skip)
+  const [gone, setGone] = useState(false)
 
   useGSAP(
     (_, contextSafe) => {
-      if (skip) return markSplashDone()
+      if (seen() || reducedMotion()) {
+        setGone(true)
+        return markSplashDone()
+      }
       document.documentElement.style.overflow = 'hidden'
       const finish = contextSafe!(() => {
         try {
@@ -49,7 +51,7 @@ export function Splash() {
 
   if (gone) return null
   return (
-    <div ref={root} className="fixed inset-0 z-[100]" aria-hidden>
+    <div ref={root} className="splash fixed inset-0 z-[100]" aria-hidden>
       <div data-top className="absolute inset-x-0 top-0 h-1/2 bg-deep" />
       <div data-bottom className="absolute inset-x-0 bottom-0 h-1/2 bg-deep" />
       <div data-content className="relative grid h-full place-items-center">
