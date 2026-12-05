@@ -7,7 +7,7 @@ import { createPublicClient, createWalletClient, formatEther, http, type Hex } f
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { chain, KEYS, mandateAbi, MIRROR_NODE, toJSON, verifyAgent } from '@mandate/core'
 import { readEnv, setEnv } from './env.ts'
-import { makeSubname, registerEth, setRecords } from './ens.ts'
+import { deployRegistry, deployResolver, makeSubname, registerEth, setRecords } from './ens.ts'
 import { decodeSoftKey, encodeSoftKey, newSoftKey, signDigest } from './passkey.ts'
 
 // Brings up everything on chain for the demo. Every step checks .env first, so a rerun picks up where it stopped.
@@ -75,11 +75,15 @@ step('ENS names')
 if (!env.ENS_PARENT_LABEL) save({ ENS_PARENT_LABEL: `agentowner-${randomBytes(3).toString('hex')}` })
 const parent = `${env.ENS_PARENT_LABEL}.eth`
 const agentName = `shop.${parent}`
-await registerEth(c, env.ENS_PARENT_LABEL, log)
-await setRecords(c, parent, { text: { [KEYS.owner]: ownerId } })
+if (!env.ENS_RESOLVER) save({ ENS_RESOLVER: await deployResolver(c) })
+if (!env.ENS_SUBREGISTRY) save({ ENS_SUBREGISTRY: await deployRegistry(c) })
+const resolver = env.ENS_RESOLVER as Hex
+log(`resolver ${resolver}, registry ${env.ENS_SUBREGISTRY}`)
+await registerEth(c, env.ENS_PARENT_LABEL, env.ENS_SUBREGISTRY as Hex, resolver, log)
+await setRecords(c, resolver, parent, { text: { [KEYS.owner]: ownerId } })
 log(`${parent} vouches for the owner id`)
-await makeSubname(c, parent, 'shop')
-await setRecords(c, agentName, { addr: agent, text: { [KEYS.context]: 'Buys market data for its owner', [KEYS.web]: env.MERCHANT_URL || 'http://localhost:4021' } })
+await makeSubname(c, env.ENS_SUBREGISTRY as Hex, 'shop', resolver)
+await setRecords(c, resolver, agentName, { addr: agent, text: { [KEYS.context]: 'Buys market data for its owner', [KEYS.web]: env.MERCHANT_URL || 'http://localhost:4021' } })
 save({ AGENT_ENS_NAME: agentName })
 log(`${agentName} points at the agent wallet`)
 
