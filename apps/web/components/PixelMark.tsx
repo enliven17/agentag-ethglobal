@@ -20,9 +20,9 @@ function gauge(px: number, py: number) {
   return hi
 }
 
-type Cell = { x: number; y: number; hot: boolean; d: number }
+type Cell = { x: number; y: number; hot: boolean; d: number; odd: boolean; angle: number }
 
-export function ringCells(radius: number) {
+export function ringCells(radius: number, full = false) {
   const n = Math.ceil(radius) * 2 + 2
   const c = n / 2
   const fold = (i: number) => (Math.abs(2 * i - (n - 1)) - 1) / 2
@@ -32,8 +32,9 @@ export function ringCells(radius: number) {
       const d = gauge((x + 0.5 - c) / radius, (y + 0.5 - c) / radius)
       if (d > 1 || d <= RING_INNER) continue
       const hot = d > RING_MID
-      if (!hot && (fold(x) + fold(y)) % 2 === 1) continue
-      cells.push({ x, y, hot, d })
+      const odd = (fold(x) + fold(y)) % 2 === 1
+      if (!hot && odd && !full) continue
+      cells.push({ x, y, hot, d, odd, angle: Math.atan2(y + 0.5 - c, x + 0.5 - c) })
     }
   }
   return { n, cells }
