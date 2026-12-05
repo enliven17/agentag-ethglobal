@@ -45,8 +45,8 @@ export function AgentReport({ name }: { name: string }) {
   }, [name])
 
   return (
-    <main className="mx-auto max-w-5xl px-5 pb-32 pt-32">
-      <div className="mb-10 max-w-md">
+    <main className="px-3 pb-24 pt-20 sm:px-4">
+      <div className="mb-3 max-w-xl">
         <Lookup initial={name} />
       </div>
       {error ? <Failure message={error} /> : data ? <Report {...data} /> : <ReportSkeleton />}
@@ -56,10 +56,10 @@ export function AgentReport({ name }: { name: string }) {
 
 function ReportSkeleton() {
   return (
-    <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]" aria-busy>
-      <div className="rounded-[var(--radius-card)] bg-card p-7 shadow-card">
+    <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]" aria-busy>
+      <div className="px bg-deep p-7">
         <div className="flex items-center gap-4">
-          <div className="skeleton size-14 rounded-2xl" />
+          <div className="skeleton size-14 px px-sm" />
           <div className="flex-1 space-y-2.5">
             <div className="skeleton h-5 w-2/3" />
             <div className="skeleton h-4 w-1/3" />
@@ -67,13 +67,13 @@ function ReportSkeleton() {
         </div>
         <div className="mt-8 space-y-2">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="skeleton h-11 rounded-xl" style={{ animationDelay: `${i * 80}ms` }} />
+            <div key={i} className="skeleton h-11" style={{ animationDelay: `${i * 80}ms` }} />
           ))}
         </div>
       </div>
-      <div className="space-y-4">
-        <div className="skeleton h-48 rounded-[var(--radius-card)]" />
-        <div className="skeleton h-64 rounded-[var(--radius-card)]" />
+      <div className="space-y-3">
+        <div className="skeleton px h-48" />
+        <div className="skeleton px h-64" />
       </div>
     </div>
   )
@@ -81,8 +81,8 @@ function ReportSkeleton() {
 
 function Failure({ message }: { message: string }) {
   return (
-    <div className="rounded-[var(--radius-card)] bg-card p-8 shadow-card">
-      <PixelMark radius={8} mono className="size-12 text-bad" />
+    <div className="px bg-deep p-8">
+      <PixelMark radius={8} mono className="size-12 text-rec" />
       <h2 className="mt-6 text-2xl font-semibold tracking-tight">We could not check this agent.</h2>
       <p className="mt-2 text-ink-2">{message}</p>
     </div>
@@ -108,12 +108,12 @@ function Report({ verdict: v, topic, mandate }: Result) {
   const used = cap > 0n ? Math.min(100, Number((spent * 1000n) / cap) / 10) : 0
 
   return (
-    <div ref={root} className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-      <section data-panel className="rounded-[var(--radius-card)] bg-card p-7 shadow-card">
+    <div ref={root} className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
+      <section data-panel className="px bg-deep p-7">
         <div className="flex items-center gap-4">
-          <PixelMark radius={9} mono={!v.allowed} className={clsx('size-14', !v.allowed && 'text-bad')} />
+          <PixelMark radius={9} mono={!v.allowed} className={clsx('size-14', !v.allowed && 'text-rec')} />
           <div className="min-w-0">
-            <h1 className="truncate font-mono text-xl font-semibold">{v.name}</h1>
+            <h1 className="truncate font-mono text-2xl font-semibold tracking-tight">{v.name}</h1>
             <p className="text-sm text-ink-2">
               {v.address ? (
                 <a href={`https://sepolia.etherscan.io/address/${v.address}`} target="_blank" rel="noreferrer" className="hover:text-white">
@@ -130,23 +130,23 @@ function Report({ verdict: v, topic, mandate }: Result) {
 
         <ul className="mt-8 space-y-1">
           {v.checks.map((c) => (
-            <li key={c.id} data-check className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm odd:bg-card-2">
+            <li key={c.id} data-check className="flex items-center gap-3 px-3 py-3 text-sm odd:bg-card-2">
               <span data-tick>
                 <Tick ok={c.ok} />
               </span>
-              <span className={clsx('flex-1', !c.ok && 'text-bad')}>{c.label}</span>
+              <span className={clsx('flex-1', !c.ok && 'text-rec')}>{c.label}</span>
               {c.detail && <span className="truncate font-mono text-xs text-ink-3">{c.id === 'budget' ? `${hbar(c.detail.split(' ')[0])} left` : c.id === 'mandate' ? new Date(c.detail).toLocaleDateString() : c.id === 'name' ? short(c.detail) : c.detail}</span>}
             </li>
           ))}
         </ul>
 
-        <div data-verdict className={clsx('mt-6 flex items-center justify-between rounded-2xl px-5 py-4 text-white', v.allowed ? 'bg-periwinkle' : 'bg-rec')}>
+        <div data-verdict className={clsx('px mt-6 flex items-center justify-between px-5 py-4 text-white', v.allowed ? 'bg-periwinkle' : 'bg-rec')}>
           <span className="font-medium">{v.allowed ? 'Safe to transact with' : 'Do not transact'}</span>
           <span className="text-sm opacity-80">{v.checks.filter((c) => c.ok).length} of {v.checks.length} checks</span>
         </div>
 
         {v.context && (
-          <div className="mt-6 rounded-2xl bg-card-2 p-5">
+          <div className="mt-6 px px-sm bg-card-2 p-5">
             <h2 className="text-sm font-medium">What this agent says it does</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{v.context}</p>
             {v.endpoint && (
@@ -158,15 +158,15 @@ function Report({ verdict: v, topic, mandate }: Result) {
         )}
       </section>
 
-      <div className="space-y-4">
-        <section data-panel className="rounded-[var(--radius-card)] bg-card p-7 shadow-card">
+      <div className="space-y-3">
+        <section data-panel className="px bg-deep p-7">
           <h2 className="font-semibold tracking-tight">Mandate</h2>
           {v.mandate ? (
             <>
               <p className="mt-5 text-3xl font-semibold tracking-tight text-white">{hbar(spent)}</p>
               <p className="text-sm text-ink-2">spent of {hbar(cap)}</p>
-              <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-pastel-2">
-                <div data-bar className="h-full rounded-full bg-periwinkle" style={{ width: `${used}%` }} />
+              <div className="mt-4 h-2 overflow-hidden bg-pastel-2">
+                <div data-bar className="h-full bg-white" style={{ width: `${used}%` }} />
               </div>
               <dl className="mt-6 grid grid-cols-2 gap-4 text-sm">
                 <div>
@@ -180,7 +180,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
               </dl>
               <div className="mt-5 flex flex-wrap gap-1.5">
                 {(v.mandate.scope.length ? v.mandate.scope : ['any site']).map((s) => (
-                  <span key={s} className="rounded-lg bg-card-2 px-2.5 py-1 font-mono text-xs text-ink-2">
+                  <span key={s} className="px px-sm bg-card-2 px-2.5 py-1 font-mono text-xs text-ink-2">
                     {s}
                   </span>
                 ))}
@@ -194,7 +194,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
           )}
         </section>
 
-        <section data-panel className="rounded-[var(--radius-card)] bg-card p-7 shadow-card">
+        <section data-panel className="px bg-deep p-7">
           <div className="flex items-baseline justify-between">
             <h2 className="font-semibold tracking-tight">Owner record</h2>
             <a href={`https://hashscan.io/testnet/topic/${topic}`} target="_blank" rel="noreferrer" className="font-mono text-xs text-ink-3 hover:text-white">
@@ -211,7 +211,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
                 {v.reputation.history.slice(-8).reverse().map((e) => (
                   <li key={e.seq} className="flex items-start justify-between gap-3 text-sm">
                     <div className="min-w-0">
-                      <p className={clsx('truncate', e.kind === 'report' && 'text-bad')}>{e.kind === 'report' ? e.reason : `Paid ${e.host}`}</p>
+                      <p className={clsx('truncate', e.kind === 'report' && 'text-rec')}>{e.kind === 'report' ? e.reason : `Paid ${e.host}`}</p>
                       <p className="truncate font-mono text-xs text-ink-3">{e.name}</p>
                     </div>
                     <span className="shrink-0 font-mono text-xs text-ink-3">{e.kind === 'receipt' && e.amount ? hbar(e.amount) : e.reporter}</span>
@@ -228,7 +228,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
           <LiveFeed name={v.name} title="Recent checks of this agent" />
         </div>
         {!v.allowed && (
-          <Link href="/console" data-panel className="block rounded-[var(--radius-card)] bg-pastel-2 p-6 text-sm text-navy transition-colors hover:bg-pastel/50">
+          <Link href="/console" data-panel className="block px bg-white p-6 text-sm font-medium text-navy transition-colors hover:bg-edge">
             Is this your agent? Open the owner console to sign a mandate.
           </Link>
         )}
@@ -239,8 +239,8 @@ function Report({ verdict: v, topic, mandate }: Result) {
 
 function Stat({ label, value, bad }: { label: string; value: number; bad?: boolean }) {
   return (
-    <div className="rounded-2xl bg-card-2 p-4">
-      <p className={clsx('text-2xl font-semibold tracking-tight', bad ? 'text-bad' : 'text-white')}>{value}</p>
+    <div className="px px-sm bg-card-2 p-4">
+      <p className={clsx('text-2xl font-semibold tracking-tight', bad ? 'text-rec' : 'text-white')}>{value}</p>
       <p className="text-xs text-ink-3">{label}</p>
     </div>
   )
