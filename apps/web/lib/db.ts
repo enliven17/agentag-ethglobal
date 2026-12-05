@@ -6,20 +6,24 @@ import { readTopic, type Entry, type Verdict } from '@mandote/core'
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null
 
 let ready: Promise<unknown> | null = null
+// one statement at a time: an index must not race the table it indexes; a failed run is retried on the next call
 function migrate() {
   if (!sql) return null
-  ready ??= Promise.all([
-    sql`create table if not exists hcs_entries (
+  ready ??= (async () => {
+    await sql`create table if not exists hcs_entries (
       topic text not null, seq integer not null, kind text not null, owner text not null, agent text not null,
       name text not null, host text not null, amount text, reason text, tx text, reporter text not null, at text not null,
-      primary key (topic, seq))`,
-    sql`create index if not exists hcs_entries_owner on hcs_entries (lower(owner))`,
-    sql`create table if not exists relay_log (id bigserial primary key, ip text not null, owner text not null, at timestamptz not null default now())`,
-    sql`create index if not exists relay_log_at on relay_log (at)`,
-    sql`create table if not exists agents (
+      primary key (topic, seq))`
+    await sql`create index if not exists hcs_entries_owner on hcs_entries (lower(owner))`
+    await sql`create table if not exists relay_log (id bigserial primary key, ip text not null, owner text not null, at timestamptz not null default now())`
+    await sql`create index if not exists relay_log_at on relay_log (at)`
+    await sql`create table if not exists agents (
       name text primary key, parent text not null, address text, owner text, cap text, expiry bigint,
-      revoked boolean, scope text, allowed boolean not null, checked_at timestamptz not null default now())`,
-  ])
+      revoked boolean, scope text, allowed boolean not null, checked_at timestamptz not null default now())`
+  })().catch((err) => {
+    ready = null
+    throw err
+  })
   return ready
 }
 
