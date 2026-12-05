@@ -9,3 +9,5 @@ broadcast
 dist
 next-env.d.ts
 *.tsbuildinfo
+
+.vercel
