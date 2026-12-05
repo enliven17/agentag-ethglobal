@@ -43,7 +43,7 @@ export function ScrubChecks() {
   const verdict = done ? (reported ? 'refused' : 'paid') : failed ? 'refused' : 'checking'
 
   return (
-    <section ref={root} className="flex min-h-dvh items-center bg-deep text-white">
+    <section ref={root} className="flex min-h-dvh items-center bg-deeper text-white">
       <div className="mx-auto grid w-full max-w-[1440px] items-center gap-12 px-4 py-24 sm:px-10 lg:grid-cols-[1fr_1.15fr]">
         <div>
           <h2 className="text-[clamp(2.6rem,5vw,4.8rem)] font-semibold leading-[0.95] tracking-[-0.045em]">
@@ -99,14 +99,14 @@ export function ScrubChecks() {
           </ul>
 
           <div className="mt-6 h-2 bg-pastel-2">
-            <div className={clsx('h-full transition-colors', verdict === 'refused' ? 'bg-rec' : 'bg-navy')} style={{ width: `${Math.min(100, progress * 100)}%` }} />
+            <div className={clsx('h-full transition-colors', verdict === 'refused' ? 'bg-rec' : 'bg-white')} style={{ width: `${Math.min(100, progress * 100)}%` }} />
           </div>
           <div
             className={clsx(
               'px mt-4 flex items-center justify-between px-5 py-4 text-white transition-[background-color,opacity,transform] duration-500',
-              verdict === 'paid' && 'bg-navy',
+              verdict === 'paid' && 'bg-periwinkle',
               verdict === 'refused' && 'bg-rec',
-              verdict === 'checking' && 'translate-y-2 bg-navy/40 opacity-60',
+              verdict === 'checking' && 'translate-y-2 bg-surface-3 opacity-70',
             )}
           >
             <span className="font-medium">{verdict === 'paid' ? 'Payment settled on Hedera' : verdict === 'refused' ? 'Refused before any money moved' : 'Checking'}</span>

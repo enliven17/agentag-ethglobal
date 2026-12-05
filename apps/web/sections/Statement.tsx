@@ -42,7 +42,7 @@ export function Statement() {
 
   return (
     <section ref={root} className="mx-auto max-w-[1440px] overflow-hidden px-4 py-36 sm:px-6">
-      <h2 className="text-[clamp(3rem,9vw,9rem)] font-semibold leading-[0.9] tracking-[-0.05em] text-navy">
+      <h2 className="text-[clamp(3rem,9vw,9rem)] font-semibold leading-[0.9] tracking-[-0.05em] text-white">
         <span data-line="1" className="block">
           Agents pay.
         </span>
@@ -61,7 +61,7 @@ export function Statement() {
             <div className="my-10 grid h-44 place-items-center">
               <Art kind={f.art} />
             </div>
-            <h3 className="text-2xl font-semibold tracking-tight text-navy">{f.title}</h3>
+            <h3 className="text-2xl font-semibold tracking-tight text-white">{f.title}</h3>
             <p className="mt-3 leading-relaxed text-ink-2">{f.body}</p>
           </article>
         ))}
@@ -78,11 +78,11 @@ function Art({ kind }: { kind: 'print' | 'tree' | 'meter' }) {
       for (let x = 0; x < 15; x++) {
         const d = Math.hypot(x - 7, (y - 8) * 0.85)
         const ring = Math.round(d)
-        if (d < 7.4 && ring % 2 === 0 && !(y > 9 && Math.abs(x - 7) < ring - 3)) cells.push({ x, y, c: ring > 4 ? '#aebbe0' : '#1b2d6b' })
+        if (d < 7.4 && ring % 2 === 0 && !(y > 9 && Math.abs(x - 7) < ring - 3)) cells.push({ x, y, c: ring > 4 ? '#aebbe0' : '#ffffff' })
       }
   } else if (kind === 'tree') {
     const parent = [[5, 1], [6, 1], [7, 1], [8, 1], [9, 1], [5, 2], [9, 2], [5, 3], [6, 3], [7, 3], [8, 3], [9, 3]]
-    parent.forEach(([x, y]) => cells.push({ x, y, c: '#1b2d6b' }))
+    parent.forEach(([x, y]) => cells.push({ x, y, c: '#ffffff' }))
     for (let y = 4; y < 8; y++) cells.push({ x: 7, y, c: '#aebbe0' })
     for (let x = 2; x <= 12; x++) cells.push({ x, y: 7, c: '#aebbe0' })
     ;[2, 7, 12].forEach((cx, i) => {
@@ -91,7 +91,7 @@ function Art({ kind }: { kind: 'print' | 'tree' | 'meter' }) {
     })
   } else {
     for (let x = 0; x < 15; x++)
-      for (let y = 5; y < 9; y++) cells.push({ x, y, c: x < 9 ? '#1b2d6b' : y === 5 || y === 8 ? '#aebbe0' : '#e4e9f6' })
+      for (let y = 5; y < 9; y++) cells.push({ x, y, c: x < 9 ? '#ffffff' : y === 5 || y === 8 ? '#aebbe0' : '#1a2560' })
     for (let x = 0; x < 15; x += 2) cells.push({ x, y: 11, c: '#aebbe0' })
     cells.push({ x: 9, y: 3, c: '#ef2b2d' }, { x: 9, y: 4, c: '#ef2b2d' })
   }
