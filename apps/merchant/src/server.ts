@@ -3,7 +3,7 @@ import { paymentMiddleware } from '@x402/express'
 import { x402ResourceServer, HTTPFacilitatorClient } from '@x402/core/server'
 import { ExactHederaScheme } from '@x402/hedera/exact/server'
 import { verifyMessage, type Address } from 'viem'
-import { agentMessage, hederaEvmAddress, toJSON, verifyAgent, type Verdict } from '@mandote/core'
+import { agentMessage, hederaEvmAddress, pqVerify, toJSON, verifyAgent, type Verdict } from '@mandote/core'
 import { submit } from './hcs.ts'
 
 const env = (k: string) => {
@@ -40,9 +40,15 @@ const guard: RequestHandler = async (req, res, next) => {
   }
   try {
     const verdict = await verifyAgent({ name, mandateAddress: MANDATE, topicId: TOPIC, host: HOST, amount: PRICE, rpcUrl: process.env.SEPOLIA_RPC_URL })
-    const signed = !!verdict.address && (await verifyMessage({ address: verdict.address, message: agentMessage(name, req.method, req.originalUrl.split("?")[0], ts), signature: sig }).catch(() => false))
-    verdict.checks.unshift({ id: 'key', ok: signed, label: 'Request signed by the agent key' })
-    verdict.allowed &&= signed
+    const message = agentMessage(name, req.method, req.originalUrl.split('?')[0], ts)
+    const signed = !!verdict.address && (await verifyMessage({ address: verdict.address, message, signature: sig }).catch(() => false))
+    const b = (h: string) => Buffer.from(req.header(h) ?? '', 'base64')
+    const pqSigned = pqVerify(verdict.pq, b('x-agent-pq-key'), message, b('x-agent-pq-sig'))
+    verdict.checks.unshift(
+      { id: 'key', ok: signed, label: 'Request signed by the agent key' },
+      { id: 'pq-key', ok: pqSigned, label: 'Request signed by its post-quantum key' },
+    )
+    verdict.allowed &&= signed && pqSigned
     if (!verdict.allowed) {
       res.status(403).type('json').send(toJSON({ error: 'agent not trusted', verdict }))
       return

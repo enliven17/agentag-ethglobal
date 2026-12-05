@@ -3,7 +3,7 @@ import { x402Client } from '@x402/core/client'
 import { ExactHederaScheme } from '@x402/hedera/exact/client'
 import { createClientHederaSigner, PrivateKey } from '@x402/hedera'
 import { privateKeyToAccount } from 'viem/accounts'
-import { agentMessage } from '@mandote/core'
+import { agentMessage, pqKeys, pqSign } from '@mandote/core'
 
 const env = (k: string) => {
   const v = process.env[k]
@@ -23,10 +23,16 @@ const client = new x402Client()
 const pay = wrapFetchWithPayment(fetch, client)
 
 const ts = Math.floor(Date.now() / 1000).toString()
-const signature = await account.signMessage({ message: agentMessage(NAME, 'GET', target.pathname, ts) })
+const message = agentMessage(NAME, 'GET', target.pathname, ts)
+const signature = await account.signMessage({ message })
+// hybrid: the same request also carries an ML-DSA-65 signature, so a quantum break of secp256k1 alone cannot forge it
+const pq = pqKeys(env('AGENT_PQ_SEED'))
+const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64')
 
 console.log(`${NAME} (${account.address}) calling ${target}`)
-const res = await pay(target, { headers: { 'x-agent-name': NAME, 'x-agent-sig': signature, 'x-agent-ts': ts } })
+const res = await pay(target, {
+  headers: { 'x-agent-name': NAME, 'x-agent-sig': signature, 'x-agent-ts': ts, 'x-agent-pq-key': b64(pq.publicKey), 'x-agent-pq-sig': b64(pqSign(pq.secretKey, message)) },
+})
 console.log(res.status, await res.text())
 const receipt = res.headers.get('payment-response') ?? res.headers.get('x-payment-response')
 if (receipt) console.log('payment', JSON.parse(Buffer.from(receipt, 'base64').toString()))
