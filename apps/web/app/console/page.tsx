@@ -105,7 +105,7 @@ function PasskeyStep({ keyPair, owner, onKey }: { keyPair: Passkey | null; owner
     <Step n={1} title="Create a passkey">
       <p className="text-sm text-ink-2">Your device keeps the private key. Face ID or a fingerprint unlocks it every time you sign.</p>
       <div className="mt-5 flex gap-2">
-        <Input value={label} onChange={setLabel} placeholder="Melis Yilmaz" />
+        <Input value={label} onChange={setLabel} placeholder="Melis Yildirim" />
         <Button
           busy={status.kind === 'busy'}
           disabled={!label.trim()}
