@@ -84,7 +84,7 @@ export function Diagram({ nodes, links, width = 960, height, className, title }:
           )
         })}
       </svg>
-      <figcaption className="mt-3 text-sm text-ink-3">{title}</figcaption>
+      <p className="mt-3 text-sm text-ink-3">{title}</p>
     </figure>
   )
 }
