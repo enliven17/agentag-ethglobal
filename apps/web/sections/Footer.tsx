@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Wordmark } from '@/components/Wordmark'
 
-const STACK = ['ENSv2', 'Hedera HCS', 'x402', 'Passkeys', 'ERC-8004']
+const STACK = ['ENSv2', 'Hedera HCS', 'x402', 'Passkeys', 'ML-DSA', 'ERC-8004']
 
 export function Footer() {
   return (

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { Lookup } from '@/components/Lookup'
 import { Reveal } from '@/components/Reveal'
 
-const CHECKS = ['The name resolves to an agent wallet', 'Its owner vouches for it from ENS', 'A passkey signed its mandate', 'It may pay this site, within its cap', 'Its owner has no reports on Hedera']
+const CHECKS = ['The name resolves to an agent wallet', 'Its owner vouches for it from ENS', 'A passkey signed its mandate', 'It may pay this site, within its cap', 'It signs with a post-quantum key too', 'Its owner has no reports on Hedera']
 
 export default function AgentIndex() {
   return (
