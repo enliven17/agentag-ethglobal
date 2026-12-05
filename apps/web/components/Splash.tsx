@@ -58,7 +58,7 @@ export function Splash() {
         <div className="flex flex-col items-center gap-7">
           <PixelMark radius={16} className="size-32" light />
           <div className="overflow-hidden text-4xl font-semibold tracking-[-0.04em] text-white">
-            {'ethglobal'.split('').map((c, i) => (
+            {'mandate'.split('').map((c, i) => (
               <span key={i} data-char className="inline-block">
                 {c}
               </span>

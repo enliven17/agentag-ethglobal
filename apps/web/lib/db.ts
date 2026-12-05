@@ -1,6 +1,6 @@
 import 'server-only'
 import { neon } from '@neondatabase/serverless'
-import { readTopic, type Entry, type Verdict } from '@ethglobal/core'
+import { readTopic, type Entry, type Verdict } from '@mandate/core'
 
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null
 

@@ -25,7 +25,7 @@ export function Nav() {
       <nav className="px mx-auto flex h-14 max-w-[1440px] items-center justify-between bg-deep/90 pl-5 pr-2 text-white backdrop-blur-xl">
         <Link href="/" className="flex items-center gap-2.5">
           <PixelMark radius={6} className="size-6" light />
-          <span className="font-semibold tracking-tight">ethglobal</span>
+          <span className="font-semibold tracking-tight">mandate</span>
         </Link>
         <div className="flex items-center gap-1">
           {LINKS.map((l) => (

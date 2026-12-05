@@ -4,7 +4,7 @@ export type Passkey = { id: string; label: string; qx: Hex; qy: Hex }
 export type WebAuthnAuth = { r: Hex; s: Hex; challengeIndex: string; typeIndex: string; authenticatorData: Hex; clientDataJSON: string }
 
 const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n
-const KEY = 'ethglobal.passkey'
+const KEY = 'mandate.passkey'
 
 const b64url = (buf: ArrayBuffer | Uint8Array) =>
   btoa(String.fromCharCode(...new Uint8Array(buf as ArrayBuffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -22,7 +22,7 @@ export const forgetPasskey = () => localStorage.removeItem(KEY)
 export async function createPasskey(label: string): Promise<Passkey> {
   const cred = (await navigator.credentials.create({
     publicKey: {
-      rp: { name: 'ethglobal' },
+      rp: { name: 'mandate' },
       user: { id: crypto.getRandomValues(new Uint8Array(16)), name: label, displayName: label },
       challenge: crypto.getRandomValues(new Uint8Array(32)),
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }], // ES256, P-256

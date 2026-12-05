@@ -1,7 +1,7 @@
 import { createWalletClient, createPublicClient, http, isAddress, isHex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { sepolia } from 'viem/chains'
-import { mandateAbi } from '@ethglobal/core'
+import { mandateAbi } from '@mandate/core'
 import { serverEnv } from '@/lib/env'
 import { relayAllowed } from '@/lib/db'
 import { allow, clientIp, tooMany } from '@/lib/limit'
