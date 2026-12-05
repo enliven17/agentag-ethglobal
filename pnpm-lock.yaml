@@ -76,6 +76,28 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  apps/setup:
+    dependencies:
+      '@ethglobal/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@hiero-ledger/sdk':
+        specifier: 2.90.1
+        version: 2.90.1
+      viem:
+        specifier: ^2.58.10
+        version: 2.58.10(typescript@7.0.2)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   apps/web:
     dependencies:
       '@ethglobal/core':

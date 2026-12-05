@@ -1,0 +1,104 @@
+import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { AccountCreateTransaction, Client, Hbar, PrivateKey, TopicCreateTransaction } from '@hiero-ledger/sdk'
+import { createPublicClient, createWalletClient, formatEther, http, type Hex } from 'viem'
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
+import { chain, KEYS, mandateAbi, MIRROR_NODE, toJSON, verifyAgent } from '@ethglobal/core'
+import { readEnv, setEnv } from './env.ts'
+import { makeSubname, registerEth, setRecords } from './ens.ts'
+import { decodeSoftKey, encodeSoftKey, newSoftKey, signDigest } from './passkey.ts'
+
+// Brings up everything on chain for the demo. Every step checks .env first, so a rerun picks up where it stopped.
+const log = (s: string) => console.log(`  ${s}`)
+const step = (s: string) => console.log(`\n${s}`)
+let env = readEnv()
+const save = (v: Record<string, string>) => {
+  setEnv(v)
+  env = readEnv()
+}
+
+if (!env.RELAYER_PRIVATE_KEY) throw new Error('No wallet yet. Run pnpm keys first.')
+const account = privateKeyToAccount(env.RELAYER_PRIVATE_KEY as Hex)
+const transport = http(env.SEPOLIA_RPC_URL || undefined)
+const pub = createPublicClient({ chain, transport })
+const wallet = createWalletClient({ chain, transport, account })
+const c = { pub, wallet } as never
+
+step('Balances')
+const eth = await pub.getBalance({ address: account.address })
+log(`Sepolia ${formatEther(eth)} ETH at ${account.address}`)
+if (eth < 20_000_000_000_000_000n) throw new Error('Need at least 0.02 Sepolia ETH on the address above.')
+const mirror = await fetch(`${MIRROR_NODE}/api/v1/accounts/${account.address}`).then((r) => (r.ok ? r.json() : null))
+if (!mirror?.account) throw new Error('No Hedera account on this address yet. Send it testnet HBAR from portal.hedera.com/faucet, wait a minute, rerun.')
+log(`Hedera ${mirror.account} with ${mirror.balance.balance / 1e8} HBAR`)
+if (env.HEDERA_OPERATOR_ID !== mirror.account) save({ HEDERA_OPERATOR_ID: mirror.account, MERCHANT_HEDERA_ID: mirror.account })
+const hedera = Client.forTestnet().setOperator(env.HEDERA_OPERATOR_ID, PrivateKey.fromStringECDSA(env.HEDERA_OPERATOR_KEY))
+
+step('HCS topic for receipts and reports')
+if (!env.HCS_TOPIC_ID) {
+  const receipt = await (await new TopicCreateTransaction().setTopicMemo('ethglobal owner records').execute(hedera)).getReceipt(hedera)
+  save({ HCS_TOPIC_ID: receipt.topicId!.toString() })
+}
+log(env.HCS_TOPIC_ID)
+
+step('Agent wallet')
+if (!env.AGENT_PRIVATE_KEY) {
+  const hex = generatePrivateKey()
+  const tx = await new AccountCreateTransaction().setECDSAKeyWithAlias(PrivateKey.fromStringECDSA(hex.slice(2))).setInitialBalance(new Hbar(10)).execute(hedera)
+  const { accountId } = await tx.getReceipt(hedera)
+  save({ AGENT_PRIVATE_KEY: hex, AGENT_HEDERA_ID: accountId!.toString() })
+}
+const agent = privateKeyToAccount(env.AGENT_PRIVATE_KEY as Hex).address
+log(`${agent} / Hedera ${env.AGENT_HEDERA_ID}`)
+
+step('AgentMandate contract')
+if (!env.MANDATE_ADDRESS) {
+  const contracts = fileURLToPath(new URL('../../../contracts', import.meta.url))
+  spawnSync('forge', ['build'], { cwd: contracts, stdio: 'inherit', shell: true })
+  const artifact = JSON.parse(readFileSync(`${contracts}/out/AgentMandate.sol/AgentMandate.json`, 'utf8'))
+  const hash = await wallet.deployContract({ abi: mandateAbi, bytecode: artifact.bytecode.object })
+  const { contractAddress } = await pub.waitForTransactionReceipt({ hash })
+  save({ MANDATE_ADDRESS: contractAddress!, NEXT_PUBLIC_MANDATE_ADDRESS: contractAddress! })
+}
+const MANDATE = env.MANDATE_ADDRESS as Hex
+log(MANDATE)
+
+step('Demo owner passkey')
+if (!env.DEMO_OWNER_KEY) save({ DEMO_OWNER_KEY: encodeSoftKey(newSoftKey()) })
+const owner = decodeSoftKey(env.DEMO_OWNER_KEY)
+const ownerId = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'ownerId', args: [owner.qx, owner.qy] })
+log(`owner id ${ownerId}`)
+
+step('ENS names')
+if (!env.ENS_PARENT_LABEL) save({ ENS_PARENT_LABEL: `agentowner-${randomBytes(3).toString('hex')}` })
+const parent = `${env.ENS_PARENT_LABEL}.eth`
+const agentName = `shop.${parent}`
+await registerEth(c, env.ENS_PARENT_LABEL, log)
+await setRecords(c, parent, { text: { [KEYS.owner]: ownerId } })
+log(`${parent} vouches for the owner id`)
+await makeSubname(c, parent, 'shop')
+await setRecords(c, agentName, { addr: agent, text: { [KEYS.context]: 'Buys market data for its owner', [KEYS.web]: env.MERCHANT_URL || 'http://localhost:4021' } })
+save({ AGENT_ENS_NAME: agentName })
+log(`${agentName} points at the agent wallet`)
+
+step('Mandate signed by the owner passkey')
+const existing = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'mandateOf', args: [agent] })
+if (existing.owner === ownerId && !existing.revoked && Number(existing.expiry) > Date.now() / 1000 + 86400) log('already active')
+else {
+  const cap = 50n * 100_000_000n // 50 HBAR in tinybars
+  const expiry = BigInt(Math.floor(Date.now() / 1000) + 7 * 86400)
+  const scope = 'localhost'
+  const digest = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'issueDigest', args: [ownerId, agent, cap, expiry, scope] })
+  const { request } = await pub.simulateContract({ account, address: MANDATE, abi: mandateAbi, functionName: 'issue', args: [owner.qx, owner.qy, agent, cap, expiry, scope, signDigest(owner, digest)] })
+  await pub.waitForTransactionReceipt({ hash: await wallet.writeContract(request) })
+  log('50 HBAR, localhost only, 7 days')
+}
+
+step('Verify')
+const verdict = await verifyAgent({ name: agentName, mandateAddress: MANDATE, topicId: env.HCS_TOPIC_ID, client: pub as never })
+for (const ch of verdict.checks) log(`${ch.ok ? 'ok  ' : 'FAIL'} ${ch.label}`)
+console.log(`\n${verdict.allowed ? 'All set.' : 'Some checks fail, see above.'} Try: pnpm merchant, then pnpm agent ${agentName}\n`)
+if (!verdict.allowed) console.log(toJSON(verdict))
+hedera.close()

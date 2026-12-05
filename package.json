@@ -6,6 +6,8 @@
     "dev": "pnpm --filter web dev",
     "merchant": "pnpm --filter merchant start",
     "agent": "pnpm --filter agent start",
-    "test": "pnpm -r test && cd contracts && forge test"
+    "test": "pnpm -r test && cd contracts && forge test",
+    "keys": "pnpm --filter setup keys",
+    "onchain": "pnpm --filter setup onchain"
   }
 }

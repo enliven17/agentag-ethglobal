@@ -1,0 +1,20 @@
+{
+  "name": "setup",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "keys": "tsx src/keys.ts",
+    "onchain": "tsx src/onchain.ts",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@ethglobal/core": "workspace:*",
+    "@hiero-ledger/sdk": "2.90.1",
+    "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
