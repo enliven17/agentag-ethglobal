@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { AccountCreateTransaction, Client, Hbar, PrivateKey, TopicCreateTransaction } from '@hiero-ledger/sdk'
 import { createPublicClient, createWalletClient, formatEther, http, type Hex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { chain, KEYS, mandateAbi, MIRROR_NODE, toJSON, verifyAgent } from '@mandote/core'
+import { chain, KEYS, mandateAbi, MIRROR_NODE, pqCommit, pqKeys, toJSON, verifyAgent } from '@mandote/core'
 import { readEnv, setEnv } from './env.ts'
 import { deployRegistry, deployResolver, makeSubname, registerEth, setRecords } from './ens.ts'
 import { decodeSoftKey, encodeSoftKey, newSoftKey, signDigest } from './passkey.ts'
@@ -51,6 +51,7 @@ if (!env.AGENT_PRIVATE_KEY) {
   save({ AGENT_PRIVATE_KEY: hex, AGENT_HEDERA_ID: accountId!.toString() })
 }
 const agent = privateKeyToAccount(env.AGENT_PRIVATE_KEY as Hex).address
+if (!env.AGENT_PQ_SEED) save({ AGENT_PQ_SEED: randomBytes(32).toString('hex') })
 log(`${agent} / Hedera ${env.AGENT_HEDERA_ID}`)
 
 step('AgentMandate contract')
@@ -83,7 +84,7 @@ await registerEth(c, env.ENS_PARENT_LABEL, env.ENS_SUBREGISTRY as Hex, resolver,
 await setRecords(c, resolver, parent, { text: { [KEYS.owner]: ownerId } })
 log(`${parent} vouches for the owner id`)
 await makeSubname(c, env.ENS_SUBREGISTRY as Hex, 'shop', resolver)
-await setRecords(c, resolver, agentName, { addr: agent, text: { [KEYS.context]: 'Buys market data for its owner', [KEYS.web]: env.MERCHANT_URL || 'http://localhost:4021' } })
+await setRecords(c, resolver, agentName, { addr: agent, text: { [KEYS.context]: 'Buys market data for its owner', [KEYS.web]: env.MERCHANT_URL || 'http://localhost:4021', [KEYS.pq]: pqCommit(pqKeys(env.AGENT_PQ_SEED).publicKey) } })
 save({ AGENT_ENS_NAME: agentName })
 log(`${agentName} points at the agent wallet`)
 
