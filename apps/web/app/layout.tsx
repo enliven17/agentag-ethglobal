@@ -9,6 +9,8 @@ import './globals.css'
 const sans = Geist({ subsets: ['latin'], variable: '--font-geist' })
 const mono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
 
+const SPLASH_FLAG = `try{if(sessionStorage.getItem('splash')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.splashSeen='1'}catch(e){}`
+
 export const metadata: Metadata = {
   title: 'ethglobal',
   description: 'Know whose agent is paying you. ENS names, passkey owners and spending mandates checked before every x402 payment.',
@@ -16,7 +18,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_FLAG }} />
+      </head>
       <body>
         <Splash />
         <SmoothScroll />

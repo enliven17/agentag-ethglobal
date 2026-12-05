@@ -1,9 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  --color-page: #e6e9f2;
-  --color-plate: #ffffff;
+  --color-page: #05081a;
+  --color-plate: #0d1440;
   --color-edge: #e7eaf0;
+  --color-surface-2: #131c50;
+  --color-surface-3: #1a2560;
   --color-periwinkle: #5b6cc4;
   --color-deep: #0e1640;
   --color-deeper: #0a1033;
@@ -11,15 +13,15 @@
   --color-navy: #1b2d6b;
   --color-navy-2: #2a3f86;
   --color-pastel: #aebbe0;
-  --color-pastel-2: #e4e9f6;
-  --color-window: #f1f1f3;
-  --color-card: #ffffff;
-  --color-card-2: #f6f6f7;
-  --color-ink: #1c1c1e;
-  --color-ink-2: #6e6e75;
-  --color-ink-3: #a0a0a8;
-  --color-line: rgba(0, 0, 0, 0.075);
-  --color-line-strong: rgba(0, 0, 0, 0.12);
+  --color-pastel-2: #1a2560;
+  --color-window: #05081a;
+  --color-card: #0d1440;
+  --color-card-2: #131c50;
+  --color-ink: #eef1fb;
+  --color-ink-2: #a9b3d8;
+  --color-ink-3: #6b77a8;
+  --color-line: rgba(255, 255, 255, 0.08);
+  --color-line-strong: rgba(255, 255, 255, 0.14);
   --color-ok: #1f8a5b;
   --color-bad: #d23b30;
 
@@ -33,6 +35,7 @@
 }
 
 html {
+  color-scheme: dark;
   background: var(--color-page);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
@@ -44,8 +47,8 @@ body {
 }
 
 ::selection {
-  background: var(--color-pastel);
-  color: var(--color-navy);
+  background: var(--color-periwinkle);
+  color: #ffffff;
 }
 
 /* skeleton shimmer, a navy tint sweeping over pastel */
@@ -60,7 +63,7 @@ body {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  background: linear-gradient(90deg, transparent, rgba(174, 187, 224, 0.12), transparent);
   animation: shimmer 1.4s var(--ease-out-soft) infinite;
 }
 @keyframes shimmer {
