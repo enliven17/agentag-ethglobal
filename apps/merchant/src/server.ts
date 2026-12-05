@@ -40,7 +40,7 @@ const guard: RequestHandler = async (req, res, next) => {
   }
   try {
     const verdict = await verifyAgent({ name, mandateAddress: MANDATE, topicId: TOPIC, host: HOST, amount: PRICE, rpcUrl: process.env.SEPOLIA_RPC_URL })
-    const signed = !!verdict.address && (await verifyMessage({ address: verdict.address, message: agentMessage(name, req.method, req.path, ts), signature: sig }).catch(() => false))
+    const signed = !!verdict.address && (await verifyMessage({ address: verdict.address, message: agentMessage(name, req.method, req.originalUrl.split("?")[0], ts), signature: sig }).catch(() => false))
     verdict.checks.unshift({ id: 'key', ok: signed, label: 'Request signed by the agent key' })
     verdict.allowed &&= signed
     if (!verdict.allowed) {
