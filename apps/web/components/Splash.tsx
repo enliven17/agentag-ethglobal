@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { gsap, markSplashDone, reducedMotion, useGSAP } from '@/lib/motion'
-import { PixelMark } from './PixelMark'
+import { Wordmark } from './Wordmark'
 
 const seen = () => {
   try {
@@ -56,13 +56,8 @@ export function Splash() {
       <div data-bottom className="absolute inset-x-0 bottom-0 h-1/2 bg-deep" />
       <div data-content className="relative grid h-full place-items-center">
         <div className="flex flex-col items-center gap-7">
-          <PixelMark radius={16} className="size-32" light />
-          <div className="overflow-hidden text-4xl font-semibold tracking-[-0.04em] text-white">
-            {'mandate'.split('').map((c, i) => (
-              <span key={i} data-char className="inline-block">
-                {c}
-              </span>
-            ))}
+          <div className="overflow-hidden pb-2 text-white">
+            <Wordmark className="text-6xl" ring={10} />
           </div>
           <p data-sub className="hud text-pastel/80">
             Identity before payment

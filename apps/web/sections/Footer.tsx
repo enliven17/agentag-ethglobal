@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { PixelMark } from '@/components/PixelMark'
+import { Wordmark } from '@/components/Wordmark'
 
 const STACK = ['ENSv2', 'Hedera HCS', 'x402', 'Passkeys', 'ERC-8004']
 
@@ -9,9 +9,8 @@ export function Footer() {
       <div className="px bg-plate p-8 sm:p-10">
         <div className="flex flex-wrap items-start justify-between gap-8">
           <div className="flex items-center gap-3">
-            <PixelMark radius={10} className="size-12" />
             <div>
-              <p className="text-xl font-semibold tracking-tight text-white">mandate</p>
+              <Wordmark className="text-2xl text-white" ring={5} spin />
               <p className="text-sm text-ink-3">Identity before payment</p>
             </div>
           </div>
@@ -26,7 +25,9 @@ export function Footer() {
             </div>
           </nav>
         </div>
-        <p className="mt-20 select-none text-[clamp(4rem,17vw,16rem)] font-semibold leading-[0.8] tracking-[-0.06em] text-white">mandate</p>
+        <p className="mt-20 select-none leading-[0.8] text-white">
+          <Wordmark className="text-[clamp(4rem,17vw,16rem)] tracking-[-0.06em]" ring={9} spin />
+        </p>
         <div className="hud mt-8 flex flex-wrap gap-x-6 gap-y-2 text-ink-3">
           {STACK.map((s) => (
             <span key={s}>{s}</span>

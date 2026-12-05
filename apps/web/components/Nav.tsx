@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useRef } from 'react'
 import clsx from 'clsx'
 import { gsap, ScrollTrigger, useGSAP } from '@/lib/motion'
-import { PixelMark } from './PixelMark'
+import { Wordmark } from './Wordmark'
 
 const LINKS = [
   { href: '/agent', label: 'Check' },
@@ -24,8 +24,7 @@ export function Nav() {
     <header ref={root} className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:px-6">
       <nav className="px mx-auto flex h-14 max-w-[1440px] items-center justify-between bg-deep/90 pl-5 pr-2 text-white backdrop-blur-xl">
         <Link href="/" className="flex items-center gap-2.5">
-          <PixelMark radius={6} className="size-6" light />
-          <span className="font-semibold tracking-tight">mandate</span>
+          <Wordmark className="text-[1.35rem]" ring={5} spin />
         </Link>
         <div className="flex items-center gap-1">
           {LINKS.map((l) => (
