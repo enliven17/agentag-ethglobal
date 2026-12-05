@@ -9,7 +9,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 gsap.registerPlugin(ScrollTrigger)
 
-const OPTIONS = { lerp: 0.08, wheelMultiplier: 0.9, anchors: true, autoRaf: false } as const
+const OPTIONS = { lerp: 0.08, wheelMultiplier: 0.9, anchors: { offset: -96 }, autoRaf: false } as const
 
 // Lenis runs on GSAP's ticker so ScrollTrigger and smooth scroll share one clock
 function Sync() {

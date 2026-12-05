@@ -10,6 +10,7 @@ import { Wordmark } from './Wordmark'
 const LINKS = [
   { href: '/agent', label: 'Check' },
   { href: '/console', label: 'Console' },
+  { href: '/docs', label: 'Docs' },
 ]
 
 // Hides on the way down, returns on the way up

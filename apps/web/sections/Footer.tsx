@@ -18,6 +18,7 @@ export function Footer() {
             <div className="space-y-2">
               <Link href="/agent" className="block text-ink-2 hover:text-white">Check an agent</Link>
               <Link href="/console" className="block text-ink-2 hover:text-white">Owner console</Link>
+              <Link href="/docs" className="block text-ink-2 hover:text-white">Docs</Link>
             </div>
             <div className="space-y-2">
               <a href="https://github.com/enliven17/mandate-ethglobal" target="_blank" rel="noreferrer" className="block text-ink-2 hover:text-white">Source</a>
