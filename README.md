@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://agentag-eth.vercel.app"><b>Live site</b></a> &nbsp;·&nbsp;
   <a href="https://agentag-eth.vercel.app/docs"><b>Docs</b></a> &nbsp;·&nbsp;
-  <a href="https://agentag-eth.vercel.app/agent/shop.agentowner-c06127.eth"><b>Check the demo agent</b></a>
+  <a href="https://agentag-eth.vercel.app/agent/shop.agentag.eth"><b>Check the demo agent</b></a>
 </p>
 
 <p align="center">
@@ -64,7 +64,7 @@ On December 2, 2026 the NSA told operators and vendors to speed up their move to
 ## See it
 
 <p align="center">
-  <img src="brand/screens/report.png" alt="Agent report for shop.agentowner-c06127.eth: all checks pass, mandate, owner record" width="100%" />
+  <img src="brand/screens/report.png" alt="Agent report for shop.agentag.eth: all checks pass, mandate, owner record" width="100%" />
 </p>
 
 <table>
@@ -152,7 +152,7 @@ Agents send `x-agent-name`, `x-agent-ts`, `x-agent-sig`, `x-agent-pq-key` and `x
 | ERC-8004 IdentityRegistry | Sepolia, Hedera | `0x8004A818BFB912233c491871b3d84c89A494BD9e` |
 | HCS topic | Hedera testnet | `0.0.11746387` |
 
-Demo agent: `shop.agentowner-c06127.eth`.
+Demo agent: `shop.agentag.eth`.
 
 ## Repo
 

@@ -78,7 +78,7 @@ test('quantum: an ML-DSA signature over another path cannot be replayed', async 
 })
 
 test('merchant: a name with no agent behind it is refused', async () => {
-  const res = await call(await signed({ name: 'nobody.agentowner-c06127.eth', pqSecret: pq.secretKey }))
+  const res = await call(await signed({ name: 'nobody.agentag.eth', pqSecret: pq.secretKey }))
   assert.equal(res.status, 403)
 })
 
