@@ -12,7 +12,7 @@ export const BAN_THRESHOLD = 2
 // The topic is public: any Hedera account can submit to it. Only receipts and reports from these
 // merchant accounts count, so two throwaway accounts cannot ban an owner or fill an agent's spend.
 // Override with TRUSTED_REPORTERS (comma separated account ids).
-export const DEFAULT_TRUSTED_REPORTERS = ['0.0.11746372'] as const
+export const DEFAULT_TRUSTED_REPORTERS = ['0.0.11746372', '0.0.11759049'] as const
 
 export function trustedReporters(raw?: string | null): string[] {
   const list = (raw ?? '').split(',').map((s) => s.trim()).filter((s) => /^\d+\.\d+\.\d+$/.test(s))
