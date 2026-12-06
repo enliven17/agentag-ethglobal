@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-06T16:25:46.480Z",
+  "chain": "Base Sepolia",
+  "chainId": 84532,
+  "explorer": "https://sepolia.basescan.org",
+  "verifier": "0x4974927d9f01364aa83cdf3efd4c86f490d0acfa",
+  "registry": "0xe2d13a7e205aad9138d848aedce32ee3fb61fe74",
+  "vault": "0xde219690b07a52c543706674970ea35cd538aca2",
+  "owner": "0xc76a43b8e8e39b9b648cc519d88e23ec5b533393ba21c646b0ff4bc9ef54dde7",
+  "agent": "0xa27f84a1371df1ab6bd94402cb8b2e63055464342dbbb2dde900b43313143879",
+  "merchants": [
+    "0xc7aef9c782e1a7b69725f3c9b29e7f938031750225e1b8d5efed3021e7909c83",
+    "0x30ebe42fae19eed8393742b858c7b7a5304c3818002698ca491ae96cc37e5aae"
+  ],
+  "ownerStatus": "Banned",
+  "proof": [
+    {
+      "step": "Owner enrolls with a 0.001 ETH bond",
+      "tx": "https://sepolia.basescan.org/tx/0x97aff8b9107b41904e13ccf06c526c4d4ed29d114a2758c45e17dcfb6be25ae7"
+    },
+    {
+      "step": "Owner signs a mandate: 0.0005 ETH cap, merchant 1 only",
+      "tx": "https://sepolia.basescan.org/tx/0x277f71473351ae31d7346d48863dc570c740de32a2f97a8ce6000acef481cbfa"
+    },
+    {
+      "step": "Agent pays merchant 1 inside its mandate",
+      "tx": "https://sepolia.basescan.org/tx/0x339398587856d12c655bb5997ddadee858b11905689a73063145d8ba5aa36afa"
+    },
+    {
+      "step": "Payment to a merchant outside the mandate",
+      "refused": "MerchantNotAllowed"
+    },
+    {
+      "step": "Payment over the cap",
+      "refused": "OverCap"
+    },
+    {
+      "step": "Payment replaying the same signed payment",
+      "refused": "NonceUsed"
+    },
+    {
+      "step": "Merchant 1 reports the owner",
+      "tx": "https://sepolia.basescan.org/tx/0xc1ee6da2b97a7582b884208edac5a276b4c5a73ddd3df9c83acb1fcd2a23f815"
+    },
+    {
+      "step": "Merchant 2 reports the owner: banned, bond slashed",
+      "tx": "https://sepolia.basescan.org/tx/0x35f6fda37a1a56179aee1a1877e28aa5a28197ddd121375397ad22c155fe8219"
+    },
+    {
+      "step": "The banned owner's agent tries to pay inside its mandate",
+      "refused": "OwnerNotActive"
+    }
+  ]
+}

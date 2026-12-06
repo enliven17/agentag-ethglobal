@@ -8,7 +8,14 @@ import { Box, Dots, Ext, Headline, Mark, Panel, Refused } from './parts'
 const hashscan = (tx: string) => `https://hashscan.io/testnet/transaction/${tx}`
 const etherscan = (path: string) => `https://sepolia.etherscan.io/${path}`
 
-const PROOF: [string, string, string, string, 'Hedera testnet' | 'ENS and Sepolia' | 'site'][] = [
+const basescan = (tx: string) => `https://sepolia.basescan.org/tx/${tx}`
+
+const PROOF: [string, string, string, string, 'Hedera testnet' | 'ENS and Sepolia' | 'v2 · Base Sepolia' | 'site'][] = [
+  ['Owner bond, ML-DSA-87', 'Base Sepolia', basescan('0x97aff8b9107b41904e13ccf06c526c4d4ed29d114a2758c45e17dcfb6be25ae7'), '0x97aff8…5ae7', 'v2 · Base Sepolia'],
+  ['Mandate signed with ML-DSA-87', 'Base Sepolia', basescan('0x277f71473351ae31d7346d48863dc570c740de32a2f97a8ce6000acef481cbfa'), '0x277f71…cbfa', 'v2 · Base Sepolia'],
+  ['Payment the vault enforced', 'Base Sepolia', basescan('0x339398587856d12c655bb5997ddadee858b11905689a73063145d8ba5aa36afa'), '0x339398…6afa', 'v2 · Base Sepolia'],
+  ['Report 1', 'Base Sepolia', basescan('0xc1ee6da2b97a7582b884208edac5a276b4c5a73ddd3df9c83acb1fcd2a23f815'), '0xc1ee6d…f815', 'v2 · Base Sepolia'],
+  ['Report 2: banned, bond slashed', 'Base Sepolia', basescan('0x35f6fda37a1a56179aee1a1877e28aa5a28197ddd121375397ad22c155fe8219'), '0x35f6fd…8219', 'v2 · Base Sepolia'],
   ['x402 payment by the LLM agent', 'Hedera testnet', hashscan('0.0.7162784@1796546771.766338855'), '0.0.7162784@1796546771…', 'Hedera testnet'],
   ['x402 payment in the ban lab', 'Hedera testnet', hashscan('0.0.7162784@1796550320.018862813'), '0.0.7162784@1796550320…', 'Hedera testnet'],
   ['Report by merchant 1', 'HCS', hashscan('0.0.11746372@1796550328.392469929'), '0.0.11746372@1796550328…', 'Hedera testnet'],
@@ -112,14 +119,14 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
             </div>
           ))}
         </div>
-        <div className="grid gap-3 lg:grid-cols-2">
-          {(['Hedera testnet', 'ENS and Sepolia'] as const).map((group) => (
+        <div className="grid gap-3 lg:grid-cols-3">
+          {(['Hedera testnet', 'ENS and Sepolia', 'v2 · Base Sepolia'] as const).map((group) => (
             <div key={group} data-in className="px bg-deep p-3">
               <p className="px-4 pb-2 pt-1 font-mono text-xs uppercase tracking-widest text-ink-3">{group}</p>
               {PROOF.filter((r) => r[4] === group).map(([what, , href, label]) => (
-                <div key={href} className="flex items-center gap-3 px-4 py-2 odd:bg-card-2">
+                <div key={href} className="flex items-center gap-2.5 px-3 py-1.5 odd:bg-card-2">
                   <Tick ok />
-                  <span className="flex-1 text-[14px] text-white">{what}</span>
+                  <span className="flex-1 text-[13px] leading-tight text-white">{what}</span>
                   <Ext href={href}>{label}</Ext>
                 </div>
               ))}
@@ -187,9 +194,9 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
         <div className="space-y-2">
           {[
             ['Handled', 'Fake reporters', 'Only trusted merchant accounts can count toward a ban.'],
-            ['Next', 'Owner bonds', 'Owners post a bond that a ban takes away.'],
+            ['v2 live', 'Owner bonds', 'Owners post a bond that a ban takes away, signed with ML-DSA-87 (Base Sepolia).'],
             ['Started', 'Starter limits', 'New owners start with small spending limits (0.01 HBAR a day, live on the merchant).'],
-            ['Next', 'Wallet-enforced mandates', 'The mandate enforced by the agent’s wallet itself, not only by the merchants that check it.'],
+            ['v2 live', 'Wallet-enforced mandates', 'A vault holds the agent’s funds and refuses payments outside the mandate on-chain.'],
           ].map(([state, title, text]) => (
             <div key={title} data-in className="px px-sm flex items-center gap-5 bg-deep px-5 py-4">
               <span className={state === 'Next' ? 'w-20 shrink-0 bg-surface-3 px-2 py-1 text-center font-mono text-xs text-ink-2' : 'w-20 shrink-0 bg-periwinkle px-2 py-1 text-center font-mono text-xs text-white'}>{state}</span>

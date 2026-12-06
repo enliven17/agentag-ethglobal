@@ -25,7 +25,7 @@ Before recording:
 
 ### 4. Live, not a mockup
 
-> It runs end to end on Sepolia, ENSv2 and Hedera with real x402 payments. It passes 11 out of 11 live end-to-end tests plus a 20-scenario soak run. On the left, the payments and reports on Hedera; on the right, the passkey-signed mandates, the agent's ERC-8004 entry and its own ENS update on Sepolia. Every one of them is a real transaction you can open.
+> It runs end to end on Sepolia, ENSv2 and Hedera with real x402 payments. It passes 11 out of 11 live end-to-end tests plus a 20-scenario soak run. On the left, the payments and reports on Hedera; in the middle, the passkey-signed mandates, the agent's ERC-8004 entry and its own ENS update on Sepolia; on the right, v2 on Base Sepolia: a bonded owner, a mandate the vault enforces, and a ban that slashes the bond, all signed with ML-DSA-87. Every one of them is a real transaction you can open.
 
 ### 5. Post-quantum ready
 
@@ -41,7 +41,7 @@ Before recording:
 
 ### 8. What's not solved yet
 
-> Owners are still cheap to create. Fake reporters are handled now, because only trusted merchant accounts can count toward a ban. But an owner is just a passkey, and anyone can make a new one. Before mainnet, owners should post a bond that a ban takes away, new owners should start with small spending limits, and we've already started on that, and the mandate should be enforced by the agent's wallet itself, not only by the merchants that check it.
+> Owners are still cheap to create. Fake reporters are handled now, because only trusted merchant accounts can count toward a ban. But an owner is just a passkey, and anyone can make a new one. Before mainnet, owners should post a bond that a ban takes away, new owners should start with small spending limits, and we've already started on that, and the mandate should be enforced by the agent's wallet itself, not only by the merchants that check it. Bonds and the enforced mandate are already running in v2 on Base Sepolia, every signature ML-DSA-87: a ban slashes the owner's bond, and the vault refuses any payment outside the mandate before money moves.
 
 ### 9. How we solve it
 

@@ -14,8 +14,14 @@ import { v2 } from '@agentag/core'
 import { readEnv, setEnv } from '../env.ts'
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
-const artifact = (name: string) => JSON.parse(readFileSync(`${ROOT}contracts/out/${name}.sol/${name}.json`, 'utf8')) as { abi: Abi; bytecode: { object: Hex } }
-const A = { factory: artifact('MLDSAKeyFactory'), verifier: artifact('MLDSAVerifier'), registry: artifact('OwnerRegistry'), vault: artifact('MandateVault') }
+const artifact = (path: string) => JSON.parse(readFileSync(`${ROOT}contracts/out/${path}.json`, 'utf8')) as { abi: Abi; bytecode: { object: Hex } }
+// our adapter shares its name with the library's own MLDSAVerifier, so forge keeps it under out/v2/
+const A = {
+  factory: artifact('MLDSAKeyFactory.sol/MLDSAKeyFactory'),
+  verifier: artifact('v2/MLDSAVerifier.sol/MLDSAVerifier'),
+  registry: artifact('OwnerRegistry.sol/OwnerRegistry'),
+  vault: artifact('MandateVault.sol/MandateVault'),
+}
 
 let env = readEnv()
 const save = (v: Record<string, string>) => (setEnv(v), (env = readEnv()))

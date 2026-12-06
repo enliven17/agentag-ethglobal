@@ -101,6 +101,28 @@ app.use('/paid', agentag({ mandateAddress, topicId, host: 'shop.example', amount
 
 `payerIsAgent()` ties the Hedera payer to the verified agent in an `onAfterVerify` hook. See [packages/guard/README.md](packages/guard/README.md).
 
+## v2: bonded owners and an enforced mandate, all ML-DSA-87
+
+v1 checks identity at the merchant. v2 closes the two gaps that leaves: owners cost nothing to create, and a mandate only binds the merchants that choose to check it. In v2 every authorising signature is **ML-DSA-87** (FIPS 204, CNSA 2.0), verified on-chain with [skalenetwork/mldsa-solidity](https://github.com/skalenetwork/mldsa-solidity). No secp256k1 or P-256 signature moves value, issues a mandate or bans anyone. See [docs/decisions/0001-pq-verifier.md](docs/decisions/0001-pq-verifier.md).
+
+- **OwnerRegistry.** An owner posts a bond to enroll. Governor-approved, bonded merchants report owners. Two distinct reports ban the owner and slash its bond to the reporters.
+- **MandateVault.** Holds the agent's funds. The agent consents to its owner once. Every payment is checked on-chain before money moves: revoked, expiry, owner not banned, merchant allowlist, cap, balance, and then the agent's ML-DSA-87 signature.
+
+Live on **Base Sepolia**, because Sepolia L1 now prices contract code too high for the 14.6 KB verifier. `pnpm --filter setup v2:demo` deploys the contracts and runs the whole story; the latest run is in [docs/v2-demo-run.json](docs/v2-demo-run.json):
+
+| Step | Result |
+| --- | --- |
+| Owner enrolls with a 0.001 ETH bond | [tx](https://sepolia.basescan.org/tx/0x97aff8b9107b41904e13ccf06c526c4d4ed29d114a2758c45e17dcfb6be25ae7) |
+| Owner signs a mandate: 0.0005 ETH cap, merchant 1 only | [tx](https://sepolia.basescan.org/tx/0x277f71473351ae31d7346d48863dc570c740de32a2f97a8ce6000acef481cbfa) |
+| Agent pays merchant 1 | [tx](https://sepolia.basescan.org/tx/0x339398587856d12c655bb5997ddadee858b11905689a73063145d8ba5aa36afa) |
+| Pays a merchant outside the mandate | refused by the vault, `MerchantNotAllowed` |
+| Pays over the cap | refused, `OverCap` |
+| Replays a signed payment | refused, `NonceUsed` |
+| Two merchants report the owner: banned, bond slashed | [1](https://sepolia.basescan.org/tx/0xc1ee6da2b97a7582b884208edac5a276b4c5a73ddd3df9c83acb1fcd2a23f815) · [2](https://sepolia.basescan.org/tx/0x35f6fda37a1a56179aee1a1877e28aa5a28197ddd121375397ad22c155fe8219) |
+| The banned owner's agent pays inside its mandate | refused, `OwnerNotActive` |
+
+Gas, measured: ML-DSA-87 verification 5.4M per signature, key registration 3 transactions of up to 9.7M. 72 contract tests pass, including a real ML-DSA-87 signature from `@noble/post-quantum` and a TypeScript/Solidity digest cross-check for every action. Still to do: tabs (one on-chain signature per many requests), owner keys derived from the passkey PRF, appeals and trust tiers on-chain.
+
 ## Who can write the record
 
 The HCS topic is public: any Hedera account can submit to it. agentag counts a receipt or a report only when it comes from a trusted merchant account (`TRUSTED_REPORTERS`, by default the two demo merchants `0.0.11746372` and `0.0.11759049`). Two throwaway accounts cannot ban an owner, and a forged receipt cannot use up an agent's spending cap. The soak run checks this against the live topic.
@@ -216,6 +238,9 @@ Agents send `x-agent-name`, `x-agent-ts`, `x-agent-sig`, `x-agent-pq-key` and `x
 | Contract | Network | Address |
 | --- | --- | --- |
 | AgentMandate | Sepolia | `0x97920f091840a0a9aa57e7e86c7a5fe6f82dc506` |
+| MLDSAVerifier (v2 adapter, ML-DSA-87) | Base Sepolia | `0x4974927d9f01364aa83cdf3efd4c86f490d0acfa` |
+| OwnerRegistry (v2) | Base Sepolia | `0xe2d13a7e205aad9138d848aedce32ee3fb61fe74` |
+| MandateVault (v2) | Base Sepolia | `0xde219690b07a52c543706674970ea35cd538aca2` |
 | UniversalResolverV2 | Sepolia | `0x5d25c1d6acbb71b7a28aa7899618a3412a8303e3` |
 | ETHRegistrar (ENSv2) | Sepolia | `0xabe76f6c8dfced81aa5a2bb8034202a7136b94ca` |
 | ERC-8004 IdentityRegistry | Sepolia, Hedera | `0x8004A818BFB912233c491871b3d84c89A494BD9e` (shop.agentag.eth is #11989) |
