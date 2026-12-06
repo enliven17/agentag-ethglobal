@@ -41,6 +41,10 @@ test('scope matches hosts and subdomains', () => {
   assert.ok(inScope([], 'any.com'))
   assert.ok(inScope(['shop.example'], 'api.shop.example'))
   assert.ok(!inScope(['shop.example'], 'evilshop.example'))
+  // ports, schemes and paths do not change the host
+  assert.ok(inScope(['localhost'], 'localhost:4021'))
+  assert.ok(inScope(['shop.example'], 'https://api.shop.example:8443/signal?x=1'))
+  assert.ok(!inScope(['shop.example'], 'https://shop.example.evil.com/'))
 })
 
 test('ML-DSA signature checks against the ENS commitment', () => {

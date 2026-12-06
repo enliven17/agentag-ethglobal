@@ -38,9 +38,12 @@ export type VerifyInput = {
 
 const ZERO = `0x${'0'.repeat(64)}`
 
+// the bare hostname of whatever a caller passes: host, host:port or a full URL
+export const hostOf = (host: string) => host.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].replace(/:\d+$/, '')
+
 export function inScope(scope: string[], host?: string) {
   if (!scope.length || !host) return true
-  const h = host.toLowerCase()
+  const h = hostOf(host)
   return scope.some((s) => h === s || h.endsWith(`.${s}`))
 }
 
