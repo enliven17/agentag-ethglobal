@@ -270,7 +270,6 @@ function Report({ verdict: v, topic, mandate }: Result) {
                   {payments.map((payment, i) => (
                     <li key={`${payment.chainId}:${payment.token}:${i}`} className="flex items-baseline justify-between gap-3 text-sm">
                       <span className="text-ink-2">{payment.label}</span>
-                      {i === 0 && <span className="font-mono text-xs text-ink-3">preferred</span>}
                     </li>
                   ))}
                 </ul>
