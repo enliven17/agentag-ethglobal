@@ -24,7 +24,8 @@ console.log(`${name} (${account.address}) sets ${key} on ${resolver}`)
 try {
   const { request } = await pub.simulateContract({ account, address: resolver, abi: resolverRolesAbi, functionName: 'setText', args: [dnsName(name), key, message] })
   const hash = await wallet.writeContract(request)
-  await pub.waitForTransactionReceipt({ hash })
+  const receipt = await pub.waitForTransactionReceipt({ hash })
+  if (receipt.status !== 'success') throw new Error(`reverted: ${hash}`)
   console.log(`done: https://sepolia.etherscan.io/tx/${hash}`)
 } catch (e) {
   console.log(`refused: the owner did not delegate ${key} to this agent (${(e as { shortMessage?: string }).shortMessage ?? 'reverted'})`)

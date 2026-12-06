@@ -121,7 +121,8 @@ const agentResolver = env.AGENT_RESOLVER as Hex
 const agentAccount = privateKeyToAccount(env.AGENT_PRIVATE_KEY as Hex)
 const send = async (address: Hex, functionName: 'setData' | 'grantSetterRoles', args: readonly unknown[]) => {
   const { request } = await pub.simulateContract({ account, address, abi: resolverRolesAbi, functionName, args } as never)
-  await pub.waitForTransactionReceipt({ hash: await wallet.writeContract(request as never) })
+  const receipt = await pub.waitForTransactionReceipt({ hash: await wallet.writeContract(request as never) })
+  if (receipt.status !== 'success') throw new Error(`${functionName} reverted: ${receipt.transactionHash}`)
 }
 // copy what the shared resolver holds for the agent, then add the new records
 await setRecords(c, agentResolver, agentName, {
