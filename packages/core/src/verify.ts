@@ -3,7 +3,7 @@ import { normalize } from 'viem/ens'
 import { chain, KEYS, UNIVERSAL_RESOLVER } from './config.ts'
 import { mandateAbi } from './mandate.ts'
 import { PQ_ALG } from './pq.ts'
-import { readTopic, summarize, type Entry, type Reputation } from './reputation.ts'
+import { readTopic, summarize, trustedReporters, type Entry, type Reputation } from './reputation.ts'
 
 export type Check = { id: string; ok: boolean; label: string; detail?: string }
 
@@ -30,6 +30,7 @@ export type VerifyInput = {
   client?: PublicClient
   rpcUrl?: string
   entries?: Entry[] // pass a cached topic read to skip the mirror node
+  trusted?: string[] // merchant accounts whose receipts and reports count; defaults to trustedReporters()
 }
 
 const ZERO = `0x${'0'.repeat(64)}`
@@ -64,7 +65,7 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
     : null
 
   const entries = owner ? (input.entries ?? (await readTopic(input.topicId))) : []
-  const reputation = owner && address ? summarize(entries, owner, address) : null
+  const reputation = owner && address ? summarize(entries, owner, address, 0, input.trusted ?? trustedReporters(globalThis.process?.env?.TRUSTED_REPORTERS)) : null
 
   const now = Math.floor(Date.now() / 1000)
   const remaining = mandate && reputation ? mandate.cap - reputation.spent : 0n

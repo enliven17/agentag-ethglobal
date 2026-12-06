@@ -6,8 +6,18 @@ export type Receipt = { v: 1; kind: 'receipt'; owner: string; agent: string; nam
 export type Report = { v: 1; kind: 'report'; owner: string; agent: string; name: string; host: string; reason: string }
 export type Entry = (Receipt | Report) & { reporter: string; at: string; seq: number }
 
-// shortcut: a ban needs reports from this many distinct Hedera accounts; swap for staked or allow-listed reporters before mainnet
+// a ban needs reports from this many distinct trusted merchant accounts
 export const BAN_THRESHOLD = 2
+
+// The topic is public: any Hedera account can submit to it. Only receipts and reports from these
+// merchant accounts count, so two throwaway accounts cannot ban an owner or fill an agent's spend.
+// Override with TRUSTED_REPORTERS (comma separated account ids).
+export const DEFAULT_TRUSTED_REPORTERS = ['0.0.11746372'] as const
+
+export function trustedReporters(raw?: string | null): string[] {
+  const list = (raw ?? '').split(',').map((s) => s.trim()).filter((s) => /^\d+\.\d+\.\d+$/.test(s))
+  return list.length ? list : [...DEFAULT_TRUSTED_REPORTERS]
+}
 
 export type Reputation = {
   receipts: number
@@ -18,8 +28,9 @@ export type Reputation = {
   history: Entry[]
 }
 
-export function summarize(entries: Entry[], owner: string, agent: string, since = 0): Reputation {
-  const mine = entries.filter((e) => e.owner?.toLowerCase() === owner.toLowerCase())
+export function summarize(entries: Entry[], owner: string, agent: string, since = 0, trusted?: readonly string[]): Reputation {
+  const allowed = trusted?.length ? new Set(trusted) : null
+  const mine = entries.filter((e) => e.owner?.toLowerCase() === owner.toLowerCase() && (!allowed || allowed.has(e.reporter)))
   const receipts = mine.filter((e) => e.kind === 'receipt')
   const reports = mine.filter((e) => e.kind === 'report')
   const spent = receipts

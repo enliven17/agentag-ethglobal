@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { interop, registrationKey } from './config.ts'
-import { summarize, parseMessage, type Entry } from './reputation.ts'
+import { summarize, parseMessage, trustedReporters, DEFAULT_TRUSTED_REPORTERS, type Entry } from './reputation.ts'
 import { inScope } from './verify.ts'
 import { pqCommit, pqKeys, pqSign, pqVerify } from './pq.ts'
 
@@ -50,4 +50,20 @@ test('ML-DSA signature checks against the ENS commitment', () => {
   assert.equal(pqVerify(commit, publicKey, 'hello!', sig), false)
   assert.equal(pqVerify(pqCommit(pqKeys('22'.repeat(32)).publicKey), publicKey, 'hello', sig), false)
   assert.equal(pqVerify(null, publicKey, 'hello', sig), false)
+})
+
+test('only trusted merchants can ban an owner or spend its budget', () => {
+  const report = (reporter: string) => e({ kind: 'report', reporter, reason: 'spam' } as Partial<Entry>)
+  const trusted = ['0.0.5', '0.0.6']
+  // two throwaway accounts write to the public topic: ignored
+  assert.equal(summarize([report('0.0.66'), report('0.0.77')], '0xaa', '0x01', 0, trusted).banned, false)
+  assert.equal(summarize([report('0.0.5'), report('0.0.6')], '0xaa', '0x01', 0, trusted).banned, true)
+  // a forged receipt does not eat into the spending cap
+  assert.equal(summarize([e({ reporter: '0.0.66', amount: '999' }), e({ reporter: '0.0.5' })], '0xaa', '0x01', 0, trusted).spent, 10n)
+})
+
+test('trusted reporter list parses env and falls back to the default', () => {
+  assert.deepEqual(trustedReporters(' 0.0.5, junk ,0.0.6'), ['0.0.5', '0.0.6'])
+  assert.deepEqual(trustedReporters(''), [...DEFAULT_TRUSTED_REPORTERS])
+  assert.deepEqual(trustedReporters(undefined), [...DEFAULT_TRUSTED_REPORTERS])
 })
