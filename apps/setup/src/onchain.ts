@@ -119,14 +119,16 @@ const existing = await pub.readContract({ address: MANDATE, abi: mandateAbi, fun
 // the hosts the agent may pay: MANDATE_SCOPE, or the merchant's host plus localhost for local runs
 const merchantHost = new URL(env.MERCHANT_URL || 'http://localhost:4021').hostname
 const scope = env.MANDATE_SCOPE || [...new Set([merchantHost, 'localhost'])].join(',')
-if (existing.owner === ownerId && !existing.revoked && existing.scope === scope && Number(existing.expiry) > Date.now() / 1000 + 86400) log(`already active for ${scope}`)
+// long enough to outlast judging; reissued once less than half of it is left
+const days = Number(env.MANDATE_DAYS || 60)
+if (existing.owner === ownerId && !existing.revoked && existing.scope === scope && Number(existing.expiry) > Date.now() / 1000 + (days / 2) * 86400) log(`already active for ${scope} until ${new Date(Number(existing.expiry) * 1000).toISOString().slice(0, 10)}`)
 else {
   const cap = 50n * 100_000_000n // 50 HBAR in tinybars
-  const expiry = BigInt(Math.floor(Date.now() / 1000) + 7 * 86400)
+  const expiry = BigInt(Math.floor(Date.now() / 1000) + days * 86400)
   const digest = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'issueDigest', args: [ownerId, agent, cap, expiry, scope] })
   const { request } = await pub.simulateContract({ account, address: MANDATE, abi: mandateAbi, functionName: 'issue', args: [owner.qx, owner.qy, agent, cap, expiry, scope, signDigest(owner, digest)] })
   await pub.waitForTransactionReceipt({ hash: await wallet.writeContract(request) })
-  log(`50 HBAR, ${scope}, 7 days`)
+  log(`50 HBAR, ${scope}, ${days} days`)
 }
 
 step('Verify')
