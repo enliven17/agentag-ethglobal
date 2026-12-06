@@ -16,17 +16,18 @@ import { decodeSoftKey, encodeSoftKey, newSoftKey, signDigest, type SoftKey } fr
 const env = readEnv()
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 const STATE_PATH = fileURLToPath(new URL('../.soak-state.json', import.meta.url))
-const MERCHANT = env.MERCHANT_URL || 'http://localhost:4021'
+const MERCHANT = process.env.MERCHANT_URL || env.MERCHANT_URL || 'http://localhost:4021'
 const WEB = process.env.WEB_URL || 'https://agentag-eth.vercel.app'
 const PRICE = 100_000n
 const MANDATE = env.MANDATE_ADDRESS as Address
 const PARENT = 'agentag.eth'
-const ROGUE_PARENT_LABEL = 'mallory-agentag'
 
 type AgentState = { key: Hex; pq: string; hedera?: string }
-type State = { agents: Record<string, AgentState>; rogueOwner?: string; rogueRegistry?: string; tightRun?: number }
+type State = { agents: Record<string, AgentState>; rogueOwner?: string; rogueRegistry?: string; rogueLabel?: string; tightRun?: number }
 const state: State = existsSync(STATE_PATH) ? JSON.parse(readFileSync(STATE_PATH, 'utf8')) : { agents: {} }
 const save = () => writeFileSync(STATE_PATH, JSON.stringify(state, null, 2))
+// the rogue owner's parent name; a fresh checkout on another machine sets SOAK_ROGUE_LABEL, since .eth names are global
+const ROGUE_PARENT_LABEL = (state.rogueLabel = process.env.SOAK_ROGUE_LABEL || state.rogueLabel || 'mallory-agentag')
 
 const relayer = privateKeyToAccount(env.RELAYER_PRIVATE_KEY as Hex)
 const transport = http(env.SEPOLIA_RPC_URL || undefined)
@@ -66,21 +67,38 @@ async function send(request: unknown) {
   if (r.status !== 'success') throw new Error(`reverted ${hash}`)
 }
 
+// A load-balanced public RPC can answer from a node one block behind, so the digest read right
+// after the previous mandate tx may carry a stale nonce and the contract says BadSignature. Read it again.
+async function withFreshNonce(fn: () => Promise<void>) {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if (i >= 4 || !/BadSignature/.test(String((e as Error).message))) throw e
+      await sleep(4000)
+    }
+  }
+}
+
 async function issue(owner: SoftKey, a: Address, cap: bigint, scope: string) {
   const id = await ownerIdOf(owner)
   const m = await mandateOf(a)
   if (m.owner === id && m.cap === cap && m.scope === scope) return
   const expiry = BigInt(Math.floor(Date.now() / 1000) + 7 * 86400)
-  const digest = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'issueDigest', args: [id, a, cap, expiry, scope] })
-  const { request } = await pub.simulateContract({ account: relayer, address: MANDATE, abi: mandateAbi, functionName: 'issue', args: [owner.qx, owner.qy, a, cap, expiry, scope, signDigest(owner, digest)] })
-  await send(request)
+  await withFreshNonce(async () => {
+    const digest = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'issueDigest', args: [id, a, cap, expiry, scope] })
+    const { request } = await pub.simulateContract({ account: relayer, address: MANDATE, abi: mandateAbi, functionName: 'issue', args: [owner.qx, owner.qy, a, cap, expiry, scope, signDigest(owner, digest)] })
+    await send(request)
+  })
 }
 
 async function revoke(owner: SoftKey, a: Address) {
   if ((await mandateOf(a)).revoked) return
-  const digest = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'revokeDigest', args: [await ownerIdOf(owner), a] })
-  const { request } = await pub.simulateContract({ account: relayer, address: MANDATE, abi: mandateAbi, functionName: 'revoke', args: [owner.qx, owner.qy, a, signDigest(owner, digest)] })
-  await send(request)
+  await withFreshNonce(async () => {
+    const digest = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'revokeDigest', args: [await ownerIdOf(owner), a] })
+    const { request } = await pub.simulateContract({ account: relayer, address: MANDATE, abi: mandateAbi, functionName: 'revoke', args: [owner.qx, owner.qy, a, signDigest(owner, digest)] })
+    await send(request)
+  })
 }
 
 // subname under a parent we control, pointing at the agent wallet and its post-quantum key
@@ -134,15 +152,23 @@ async function call({ name, a, ts, ecdsa = true, pq = 'own', pqPath = '/signal' 
   return { status: res.status, failed: ((body.verdict?.checks ?? []) as Check[]).filter((x) => !x.ok).map((x) => x.id) }
 }
 
-async function report(owner: string, agentAddr: Address, name: string, from: 'merchant' | 'second') {
+async function report(owner: string, agentAddr: Address, name: string, from: 'merchant' | 'second' | 'untrusted') {
   const body = { v: 1, kind: 'report', owner, agent: agentAddr, name, host: from === 'merchant' ? 'localhost' : 'soak.example', reason: 'soak: scraped and refused to pay' }
   if (from === 'merchant') {
     const res = await fetchRetry(`${MERCHANT}/report`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${env.REPORT_TOKEN}` }, body: JSON.stringify({ name, reason: body.reason }) })
     if (!res.ok) throw new Error(`report failed ${res.status}`)
     return
   }
-  // a second merchant: a different Hedera account submits, so the topic sees a distinct reporter
-  const client = Client.forTestnet().setOperator(env.AGENT_HEDERA_ID, PrivateKey.fromStringECDSA(env.AGENT_PRIVATE_KEY.slice(2)))
+  if (from === 'untrusted') {
+    // anyone can write to the public topic: here the agent's own account plays a throwaway sybil
+    const client = Client.forTestnet().setOperator(env.AGENT_HEDERA_ID, PrivateKey.fromStringECDSA(env.AGENT_PRIVATE_KEY.slice(2)))
+    await (await new TopicMessageSubmitTransaction({ topicId: env.HCS_TOPIC_ID, message: JSON.stringify(body) }).execute(client)).getReceipt(client)
+    client.close()
+    return
+  }
+  // the second trusted merchant: a distinct Hedera account on the TRUSTED_REPORTERS list
+  if (!env.MERCHANT2_HEDERA_ID || !env.MERCHANT2_KEY) throw new Error('No second merchant yet. Run pnpm onchain.')
+  const client = Client.forTestnet().setOperator(env.MERCHANT2_HEDERA_ID, PrivateKey.fromStringECDSA(env.MERCHANT2_KEY))
   await (await new TopicMessageSubmitTransaction({ topicId: env.HCS_TOPIC_ID, message: JSON.stringify(body) }).execute(client)).getReceipt(client)
   client.close()
 }
@@ -281,7 +307,15 @@ await scenario('one report alone does not ban the owner', async () => {
   expect(v.reputation!.reporters === 1 && !v.reputation!.banned, `reporters ${v.reputation!.reporters}, banned ${v.reputation!.banned}`)
   return '1 reporter, still allowed'
 })
-await scenario('a second, different reporter bans the owner', async () => {
+await scenario('a report from an untrusted account is ignored', async () => {
+  if (banned) return 'owner already banned by an earlier run, skipped'
+  await report(rogueId, spam.address, SPAM, 'untrusted')
+  await sleep(8000) // give the mirror node time to show the message
+  const v = await verify(SPAM)
+  expect(!v.reputation!.banned && v.reputation!.reporters === 1, `reporters ${v.reputation!.reporters}, banned ${v.reputation!.banned}`)
+  return 'still 1 trusted reporter, not banned'
+})
+await scenario('a second, different trusted merchant bans the owner', async () => {
   if (!banned) await report(rogueId, spam.address, SPAM, 'second')
   const v = await waitFor(SPAM, (x) => !!x.reputation?.banned)
   expect(v.reputation!.banned, `reporters ${v.reputation!.reporters}`)
