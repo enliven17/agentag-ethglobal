@@ -8,19 +8,19 @@ import { Box, Dots, Ext, Headline, Mark, Panel, Refused } from './parts'
 const hashscan = (tx: string) => `https://hashscan.io/testnet/transaction/${tx}`
 const etherscan = (path: string) => `https://sepolia.etherscan.io/${path}`
 
-const PROOF: [string, string, string, string][] = [
-  ['x402 payment by the LLM agent', 'Hedera testnet', hashscan('0.0.7162784@1796546771.766338855'), '0.0.7162784@1796546771…'],
-  ['x402 payment in the ban lab', 'Hedera testnet', hashscan('0.0.7162784@1796550320.018862813'), '0.0.7162784@1796550320…'],
-  ['Report by merchant 1', 'HCS', hashscan('0.0.11746372@1796550328.392469929'), '0.0.11746372@1796550328…'],
-  ['Report by merchant 2', 'HCS', hashscan('0.0.11759049@1796550324.763727566'), '0.0.11759049@1796550324…'],
-  ['Owner record topic', 'HCS', 'https://hashscan.io/testnet/topic/0.0.11746387', 'topic 0.0.11746387'],
-  ['Mandate signed with a passkey', 'Sepolia', etherscan('tx/0x1c7a999b22abdfcc1abbf892729c5b98469b8091bb4a8133f2f4a4e4cbdba7d0'), '0x1c7a99…a7d0'],
-  ['Mandate revoked with a passkey', 'Sepolia', etherscan('tx/0xe66998dd3b9281da0dbb6ed19c548ff3c0e953a6a97c60367db082b5f862e499'), '0xe66998…e499'],
-  ['Agent updates its own ENS record', 'Sepolia', etherscan('tx/0x91064b61e719456f235a3ddd254203562da61d54cf878f33ae5b14e1cf638d0b'), '0x91064b…8d0b'],
-  ['AgentMandate contract', 'Sepolia', etherscan('address/0x97920f091840a0a9aa57e7e86c7a5fe6f82dc506'), '0x97920f…c506'],
-  ['ERC-8004 agent #11989', 'Sepolia', etherscan('token/0x8004A818BFB912233c491871b3d84c89A494BD9e?a=11989'), '#11989'],
-  ["The agent's own resolver", 'Sepolia', etherscan('address/0xf0C9EEde7aFE3Edb313b92255fb280Bb10dda6d9'), '0xf0C9EE…a6d9'],
-  ['Banned agent, refused live', 'agentag', '/agent/fresh.mallory-5f77e81730eb.agentag.eth', 'fresh.mallory-…agentag.eth'],
+const PROOF: [string, string, string, string, 'Hedera testnet' | 'ENS and Sepolia' | 'site'][] = [
+  ['x402 payment by the LLM agent', 'Hedera testnet', hashscan('0.0.7162784@1796546771.766338855'), '0.0.7162784@1796546771…', 'Hedera testnet'],
+  ['x402 payment in the ban lab', 'Hedera testnet', hashscan('0.0.7162784@1796550320.018862813'), '0.0.7162784@1796550320…', 'Hedera testnet'],
+  ['Report by merchant 1', 'HCS', hashscan('0.0.11746372@1796550328.392469929'), '0.0.11746372@1796550328…', 'Hedera testnet'],
+  ['Report by merchant 2', 'HCS', hashscan('0.0.11759049@1796550324.763727566'), '0.0.11759049@1796550324…', 'Hedera testnet'],
+  ['Owner record topic', 'HCS', 'https://hashscan.io/testnet/topic/0.0.11746387', 'topic 0.0.11746387', 'Hedera testnet'],
+  ['Mandate signed with a passkey', 'Sepolia', etherscan('tx/0x1c7a999b22abdfcc1abbf892729c5b98469b8091bb4a8133f2f4a4e4cbdba7d0'), '0x1c7a99…a7d0', 'ENS and Sepolia'],
+  ['Mandate revoked with a passkey', 'Sepolia', etherscan('tx/0xe66998dd3b9281da0dbb6ed19c548ff3c0e953a6a97c60367db082b5f862e499'), '0xe66998…e499', 'ENS and Sepolia'],
+  ['Agent updates its own ENS record', 'Sepolia', etherscan('tx/0x91064b61e719456f235a3ddd254203562da61d54cf878f33ae5b14e1cf638d0b'), '0x91064b…8d0b', 'ENS and Sepolia'],
+  ['AgentMandate contract', 'Sepolia', etherscan('address/0x97920f091840a0a9aa57e7e86c7a5fe6f82dc506'), '0x97920f…c506', 'ENS and Sepolia'],
+  ['ERC-8004 agent #11989', 'Sepolia', etherscan('token/0x8004A818BFB912233c491871b3d84c89A494BD9e?a=11989'), '#11989', 'ENS and Sepolia'],
+  ["The agent's own resolver", 'Sepolia', etherscan('address/0xf0C9EEde7aFE3Edb313b92255fb280Bb10dda6d9'), '0xf0C9EE…a6d9', 'ENS and Sepolia'],
+  ['Banned agent, refused live', 'agentag', '/agent/fresh.mallory-5f77e81730eb.agentag.eth', 'fresh.mallory-…agentag.eth', 'site'],
 ]
 
 const ENS_RECORDS: [string, string][] = [
@@ -54,13 +54,13 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
     id: 'problem',
     render: () => (
       <div className="flex h-full flex-col justify-center gap-12">
-        <Headline title="Agents pay on their own." sub="Merchants see a wallet." />
+        <Headline title="The problem." sub="Agents pay on their own. Merchants see a wallet." />
         <div className="grid gap-3 md:grid-cols-3">
           <Panel title="Who runs it?" />
           <Panel title="How much may it spend?" />
           <Panel title="Has its owner caused trouble before?" />
         </div>
-        <p data-in className="text-xl text-rec">Wallets are free to create, so a banned agent comes back tomorrow as a new one.</p>
+        <p data-in className="text-xl text-rec">Wallets are free to create, so a banned agent can come back tomorrow as a new one.</p>
       </div>
     ),
   },
@@ -96,15 +96,35 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
     ),
   },
   {
-    id: 'records',
+    id: 'live',
     render: () => (
-      <div className="flex h-full flex-col justify-center gap-12">
-        <Headline title="One check, four records." sub="Checked before any money moves." />
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Panel title="ENS name">Which wallet is the agent, and which owner vouches for it.</Panel>
-          <Panel title="Passkey owner">Ties the agent to its owner. No seed phrase, no gas.</Panel>
-          <Panel title="Mandate">Spending cap, allowed hosts and expiry, signed on Sepolia.</Panel>
-          <Panel title="Hedera record">Every receipt and report, tied to the owner, on HCS.</Panel>
+      <div className="flex h-full flex-col justify-center gap-7">
+        <Headline title="Live, not a mockup." sub="End to end on Sepolia, ENSv2 and Hedera, with real x402 payments." />
+        <div className="grid gap-3 md:grid-cols-3">
+          {[
+            ['11 / 11', 'live end-to-end tests'],
+            ['20', 'scenario soak run'],
+            ['9 / 9', 'checks for shop.agentag.eth'],
+          ].map(([n, label]) => (
+            <div key={label} data-in className="px px-sm flex items-baseline gap-4 bg-deep px-5 py-4">
+              <span className="text-3xl font-semibold tracking-tight text-white">{n}</span>
+              <span className="text-[15px] text-ink-2">{label}</span>
+            </div>
+          ))}
+        </div>
+        <div className="grid gap-3 lg:grid-cols-2">
+          {(['Hedera testnet', 'ENS and Sepolia'] as const).map((group) => (
+            <div key={group} data-in className="px bg-deep p-3">
+              <p className="px-4 pb-2 pt-1 font-mono text-xs uppercase tracking-widest text-ink-3">{group}</p>
+              {PROOF.filter((r) => r[4] === group).map(([what, , href, label]) => (
+                <div key={href} className="flex items-center gap-3 px-4 py-2 odd:bg-card-2">
+                  <Tick ok />
+                  <span className="flex-1 text-[14px] text-white">{what}</span>
+                  <Ext href={href}>{label}</Ext>
+                </div>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
     ),
@@ -113,7 +133,7 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
     id: 'pq',
     render: () => (
       <div className="flex h-full flex-col justify-center gap-12">
-        <Headline title="Post-quantum ready." sub="Every request is signed twice." />
+        <Headline title="Post-quantum ready." sub="Every request is signed twice, once with ML-DSA-65 (FIPS 204)." />
         <div className="flex items-start">
           <Box title="Agent request" sub="GET /signal" className="flex-1" />
           <Dots className="mt-8" />
@@ -132,7 +152,7 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
     id: 'ens',
     render: () => (
       <div className="flex h-full flex-col justify-center gap-8">
-        <Headline title="shop.agentag.eth" sub="Everything a merchant needs, on ENS." mono />
+        <Headline title="ENS is the agent’s identity." sub="shop.agentag.eth, resolved through UniversalResolverV2 on Sepolia." />
         <div data-in className="px bg-deep p-3">
           {ENS_RECORDS.map(([k, v]) => (
             <div key={k} className="flex items-center gap-6 px-4 py-2.5 odd:bg-card-2">
@@ -141,7 +161,7 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
             </div>
           ))}
         </div>
-        <p data-in className="font-mono text-xs text-ink-3">ENSv2 on Sepolia · resolved through UniversalResolverV2</p>
+        <p data-in className="text-[15px] text-ink-2">The owner lets the agent update its own status, and nothing else.</p>
       </div>
     ),
   },
@@ -159,49 +179,22 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
     ),
   },
   {
-    id: 'live',
-    render: () => (
-      <div className="flex h-full flex-col justify-center gap-12">
-        <Headline title="Live, not a mockup." sub="End to end on Sepolia, ENSv2 and Hedera, with real x402 payments." />
-        <div className="grid gap-3 md:grid-cols-3">
-          <Panel tone="ok">
-            <span className="block text-5xl font-semibold tracking-tight text-white">11 / 11</span>
-            <span className="mt-2 block">live end-to-end tests</span>
-          </Panel>
-          <Panel tone="plate">
-            <span className="block text-5xl font-semibold tracking-tight text-white">20</span>
-            <span className="mt-2 block">scenario soak run on real networks</span>
-          </Panel>
-          <Panel tone="plate">
-            <span className="block text-5xl font-semibold tracking-tight text-white">9 / 9</span>
-            <span className="mt-2 block">checks for shop.agentag.eth, live</span>
-          </Panel>
-        </div>
-        <div data-in className="flex flex-wrap gap-x-8 gap-y-3">
-          <Ext href="/lab">/lab</Ext>
-          <Ext href="/create">/create</Ext>
-          <Ext href="/agent/shop.agentag.eth">/agent/shop.agentag.eth</Ext>
-        </div>
-      </div>
-    ),
-  },
-  {
     id: 'next',
     render: () => (
       <div className="flex h-full flex-col justify-center gap-10">
         <Headline title="What's not solved yet." sub="Owners are still cheap to create." />
+        <p data-in className="max-w-3xl text-lg leading-relaxed text-ink-2">An owner is just a passkey, and anyone can make a new one. Before mainnet:</p>
         <div className="space-y-2">
           {[
-            ['Live', 'Fake reporters', 'Only trusted merchant accounts count toward a ban.'],
-            ['Live', 'Starter limits', 'New owners start at 0.01 HBAR a day across all their agents.'],
-            ['Next', 'Owner bonds', 'Owners post a bond, and a ban takes it away.'],
-            ['Next', 'Wallet-enforced mandates', 'The cap, hosts and expiry enforced by the agent’s own wallet, not only by merchants that check.'],
-            ['Next', 'Post-quantum owners', 'Owner keys derived from the passkey into ML-DSA, so no classical key guards money.'],
-          ].map(([state, title, body]) => (
+            ['Handled', 'Fake reporters', 'Only trusted merchant accounts can count toward a ban.'],
+            ['Next', 'Owner bonds', 'Owners post a bond that a ban takes away.'],
+            ['Started', 'Starter limits', 'New owners start with small spending limits (0.01 HBAR a day, live on the merchant).'],
+            ['Next', 'Wallet-enforced mandates', 'The mandate enforced by the agent’s wallet itself, not only by the merchants that check it.'],
+          ].map(([state, title, text]) => (
             <div key={title} data-in className="px px-sm flex items-center gap-5 bg-deep px-5 py-4">
-              <span className={state === 'Live' ? 'w-14 shrink-0 bg-periwinkle px-2 py-1 text-center font-mono text-xs text-white' : 'w-14 shrink-0 bg-surface-3 px-2 py-1 text-center font-mono text-xs text-ink-2'}>{state}</span>
+              <span className={state === 'Next' ? 'w-20 shrink-0 bg-surface-3 px-2 py-1 text-center font-mono text-xs text-ink-2' : 'w-20 shrink-0 bg-periwinkle px-2 py-1 text-center font-mono text-xs text-white'}>{state}</span>
               <span className="w-64 shrink-0 text-[15px] font-semibold text-white">{title}</span>
-              <span className="text-[15px] text-ink-2">{body}</span>
+              <span className="text-[15px] text-ink-2">{text}</span>
             </div>
           ))}
         </div>
@@ -209,21 +202,15 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
     ),
   },
   {
-    id: 'proof',
+    id: 'records',
     render: () => (
-      <div className="flex h-full flex-col justify-center gap-8">
-        <Headline title="Don't take our word for it." />
-        <div data-in className="px bg-deep p-3">
-          {PROOF.map(([what, net, href, label]) => (
-            <div key={href} className="grid grid-cols-[1.4fr_0.7fr_1fr] items-center gap-4 px-4 py-2 odd:bg-card-2">
-              <span className="flex items-center gap-3 text-[15px] text-white">
-                <Tick ok />
-                {what}
-              </span>
-              <span className="font-mono text-xs text-ink-3">{net}</span>
-              <Ext href={href}>{label}</Ext>
-            </div>
-          ))}
+      <div className="flex h-full flex-col justify-center gap-12">
+        <Headline title="How we solve it." sub="One check against public records, before any money moves." />
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <Panel title="ENS name">Says which wallet the agent is and which owner vouches for it.</Panel>
+          <Panel title="Passkey owner">Ties the agent to its owner, with no seed phrase and no gas.</Panel>
+          <Panel title="Mandate">An on-chain cap, the hosts it may pay, and when it expires.</Panel>
+          <Panel title="Hedera record">Every receipt and report, tied to the owner rather than the wallet.</Panel>
         </div>
       </div>
     ),
