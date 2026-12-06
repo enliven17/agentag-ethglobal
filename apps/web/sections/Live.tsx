@@ -5,6 +5,7 @@ import { gsap, reducedMotion, useGSAP } from '@/lib/motion'
 import { Lookup } from '@/components/Lookup'
 import { LiveFeed } from '@/components/LiveFeed'
 import { PayDemo } from '@/components/PayDemo'
+import { AgentBrain } from '@/components/AgentBrain'
 
 export function Live() {
   const root = useRef<HTMLElement>(null)
@@ -29,6 +30,11 @@ export function Live() {
             <div className="mt-8">
               <PayDemo />
             </div>
+            {process.env.NEXT_PUBLIC_AGENT_BRAIN === '1' && (
+              <div className="mt-8">
+                <AgentBrain />
+              </div>
+            )}
           </div>
         </div>
         <LiveFeed title="Checks" />
