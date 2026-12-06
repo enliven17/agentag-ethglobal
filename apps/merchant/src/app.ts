@@ -7,7 +7,7 @@ import { DEFAULT_TRUST_POLICY, hederaEvmAddress, toJSON, verifyAgent, type Verdi
 import { agentag } from '@agentag/guard'
 import { payOnce, type AgentKeys } from 'agent/pay'
 import { MODEL, runAgent } from './brain.ts'
-import { sql, takeQuota } from './db.ts'
+import { reserveOwnerSpend, sql, takeQuota } from './db.ts'
 import { lab } from './lab.ts'
 import { create } from './create.ts'
 import { submit } from './hcs.ts'
@@ -40,8 +40,16 @@ const check = agentag({
   rpcUrl: process.env.SEPOLIA_RPC_URL,
   verifyOptions: { trustPolicy: process.env.TRUST_POLICY === 'on' ? DEFAULT_TRUST_POLICY : null },
 })
-const remember: RequestHandler = (_req, res, next) => {
+const remember: RequestHandler = async (_req, res, next) => {
   const verdict = res.locals.agentag as Verdict
+  // a new owner's allowance is reserved before the paywall; receipts alone lag behind parallel calls
+  if (process.env.TRUST_POLICY === 'on' && verdict.trust?.tier === 'new' && verdict.owner && sql) {
+    const ok = await reserveOwnerSpend(verdict.owner, PRICE, verdict.trust.dailyLimit ?? 0n).catch(() => false)
+    if (!ok) {
+      res.status(403).type('json').send(toJSON({ error: 'new owner is over its starter limit for today', verdict }))
+      return
+    }
+  }
   seen.set(verdict.name, verdict)
   next()
 }
