@@ -6,6 +6,7 @@ import { verifyMessage, type Address } from 'viem'
 import { agentMessage, hederaEvmAddress, pqVerify, toJSON, verifyAgent, type Verdict } from '@agentag/core'
 import { payOnce, type AgentKeys } from 'agent/pay'
 import { MODEL, runAgent } from './brain.ts'
+import { neon } from '@neondatabase/serverless'
 import { submit } from './hcs.ts'
 
 const env = (k: string) => {
@@ -85,7 +86,8 @@ const server = new x402ResourceServer(new HTTPFacilitatorClient({ url: process.e
   })
 
 const app = express()
-app.set('trust proxy', true)
+// behind Vercel's edge req.ip comes from x-forwarded-for; a directly exposed server must not trust it
+if (process.env.VERCEL) app.set('trust proxy', true)
 app.use(express.json())
 
 // open to any agent or browser: no cookies are used, and the x402 headers must be readable
@@ -171,7 +173,32 @@ let demoWindow = { start: Date.now(), count: 0 }
 const DEMO_PER_IP_MS = 20_000
 const DEMO_PER_HOUR = 120
 
-function demoLimit(ip: string): string | null {
+// Quotas live in Postgres when DATABASE_URL is set, so every serverless instance shares them.
+// One statement counts and inserts, so two instances cannot both take the last slot.
+const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null
+let ready: Promise<unknown> | null = null
+
+async function demoLimit(ip: string): Promise<string | null> {
+  if (!sql) return memoryLimit(ip)
+  ready ??= sql`create table if not exists demo_runs (id bigserial primary key, ip text not null, at timestamptz not null default now())`.catch((e) => {
+    ready = null
+    throw e
+  })
+  await ready
+  const rows = await sql.transaction((tx) => [
+    tx`select pg_advisory_xact_lock(7402)`,
+    tx`insert into demo_runs (ip)
+      select ${ip} where
+        (select count(*) from demo_runs where ip = ${ip} and at > now() - interval '20 seconds') = 0
+        and (select count(*) from demo_runs where at > now() - interval '1 hour') < ${DEMO_PER_HOUR}
+      returning id`,
+  ])
+  if ((rows[1] as unknown[]).length) return null
+  const [{ mine }] = (await sql`select count(*)::int as mine from demo_runs where ip = ${ip} and at > now() - interval '20 seconds'`) as { mine: number }[]
+  return mine ? 'one demo run every 20 seconds per visitor' : 'demo budget for this hour is spent, try later'
+}
+
+function memoryLimit(ip: string): string | null {
   const now = Date.now()
   if (now - (demoHits.get(ip) ?? 0) < DEMO_PER_IP_MS) return 'one demo run every 20 seconds per visitor'
   if (now - demoWindow.start > 3_600_000) demoWindow = { start: now, count: 0 }
@@ -192,7 +219,7 @@ app.post('/demo/pay', async (req, res) => {
     res.status(503).json({ error: 'demo agent is not configured' })
     return
   }
-  const limited = demoLimit(req.ip ?? 'unknown')
+  const limited = await demoLimit(req.ip ?? 'unknown')
   if (limited) {
     res.status(429).json({ error: limited })
     return
@@ -218,7 +245,7 @@ app.post('/agent/run', async (req, res) => {
     res.status(400).json({ error: 'task (string, up to 400 chars) required' })
     return
   }
-  const limited = demoLimit(req.ip ?? 'unknown')
+  const limited = await demoLimit(req.ip ?? 'unknown')
   if (limited) {
     res.status(429).json({ error: limited })
     return

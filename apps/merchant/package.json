@@ -10,6 +10,7 @@
   "dependencies": {
     "@agentag/core": "workspace:*",
     "@hiero-ledger/sdk": "2.90.1",
+    "@neondatabase/serverless": "^1.2.2",
     "@x402/core": "^2.33.0",
     "@x402/express": "^2.33.0",
     "@x402/hedera": "^2.33.0",
