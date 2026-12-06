@@ -40,6 +40,17 @@ async function mandateFor(run: Run, agent: AgentWallet) {
   return issueCall(run.owner.qx, run.owner.qy, agent.address, CAP, expiry, HOST, signDigest(run.owner, digest))
 }
 
+// A public RPC can lag a block behind the transactions that just made a name, so wait until the
+// name resolves to the new wallet and its mandate is visible. Otherwise the merchant refuses for
+// "no such name" instead of the reason the step is about.
+async function untilResolves(agent: AgentWallet & { name: string }) {
+  for (let i = 0; i < 15; i++) {
+    const v = await verify(agent.name).catch(() => null)
+    if (v?.address?.toLowerCase() === agent.address.toLowerCase() && v.mandate) return
+    await new Promise((r) => setTimeout(r, 3000))
+  }
+}
+
 async function pay(agent: AgentWallet & { name: string }) {
   const r = await payOnce({ name: agent.name, privateKey: agent.key, hederaId: agent.hederaId!, pqSeed: agent.pqSeed }, new URL('/signal', BASE))
   const body = r.body as { verdict?: Verdict }
@@ -96,7 +107,7 @@ function step(name: string, after: string, fn: (run: Run, id: string, req: Reque
   })
 }
 
-step('pay', 'start', async (run) => pay(run.agents.bot))
+step('pay', 'start', async (run) => (await untilResolves(run.agents.bot), pay(run.agents.bot)))
 
 step('report', 'pay', async (run) => {
   const bot = run.agents.bot
@@ -120,5 +131,6 @@ step('fresh', 'retry', async (run) => {
     fundHedera(fresh, 0.05),
   ])
   run.agents.fresh = { ...fresh, name }
+  await untilResolves(run.agents.fresh)
   return { agent: name, wallet: fresh.address, ...(await pay(run.agents.fresh)) }
 })
