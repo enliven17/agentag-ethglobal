@@ -16,11 +16,15 @@ type Verdict = {
   parent: string
   address: string | null
   context: string | null
+  status?: string | null
   endpoint: string | null
   owner: string | null
   mandate: { cap: string; expiry: number; revoked: boolean; scope: string[] } | null
   reputation: { receipts: number; spent: string; reporters: number; banned: boolean; history: Entry[] } | null
-  checks: { id: string; ok: boolean; label: string; detail?: string }[]
+  payments?: { chainId: number; token: string | null; label: string }[] | null
+  accounts?: { chainId: number; account: string; valid: boolean; detail: string }[] | null
+  delegation?: { resolver: string; keys: string[] } | null
+  checks: { id: string; ok: boolean; label: string; detail?: string; optional?: boolean }[]
   allowed: boolean
 }
 type Result = { verdict: Verdict; topic: string; mandate: string }
@@ -142,6 +146,9 @@ function Report({ verdict: v, topic, mandate }: Result) {
   const spent = BigInt(v.reputation?.spent ?? '0')
   const cap = BigInt(v.mandate?.cap ?? '0')
   const used = cap > 0n ? Math.min(100, Number((spent * 1000n) / cap) / 10) : 0
+  const payments = v.payments ?? []
+  const accounts = v.accounts ?? []
+  const delegatedKeys = v.delegation?.keys ?? []
 
   return (
     <div ref={root} className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
@@ -154,7 +161,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
               <span data-tick>
                 <Tick ok={c.ok} />
               </span>
-              <span className={clsx('flex-1', !c.ok && 'text-rec')}>{c.label}</span>
+              <span className={clsx('flex-1', !c.ok && (c.optional ? 'text-ink-3' : 'text-rec'))}>{c.label}{c.optional && ' (optional)'}</span>
               {c.detail && <span className="truncate font-mono text-xs text-ink-3">{c.id === 'budget' ? `${hbar(c.detail.split(' ')[0])} left` : c.id === 'mandate' ? new Date(c.detail).toLocaleDateString() : c.id === 'name' ? short(c.detail) : c.detail}</span>}
             </li>
           ))}
@@ -176,6 +183,7 @@ function Report({ verdict: v, topic, mandate }: Result) {
             )}
           </div>
         )}
+        {v.status && <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">Status, written by the agent: {v.status}</p>}
       </section>
 
       <div className="space-y-3">
@@ -251,6 +259,53 @@ function Report({ verdict: v, topic, mandate }: Result) {
           <Link href="/console" data-panel className="block px bg-white p-6 text-sm font-medium text-navy transition-colors hover:bg-edge">
             Is this your agent? Open the owner console to sign a mandate.
           </Link>
+        )}
+        {(payments.length > 0 || accounts.length > 0 || delegatedKeys.length > 0) && (
+          <section data-panel className="px bg-deep p-7">
+            <h2 className="font-semibold tracking-tight">On ENS</h2>
+            {payments.length > 0 && (
+              <div className="mt-5">
+                <h3 className="text-sm font-medium">Paid in</h3>
+                <ul className="mt-3 space-y-2">
+                  {payments.map((payment, i) => (
+                    <li key={`${payment.chainId}:${payment.token}:${i}`} className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="text-ink-2">{payment.label}</span>
+                      {i === 0 && <span className="font-mono text-xs text-ink-3">preferred</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {accounts.length > 0 && (
+              <div className="mt-5">
+                <h3 className="text-sm font-medium">Accounts it operates</h3>
+                <ul className="mt-3 space-y-2">
+                  {accounts.map((account, i) => (
+                    <li key={`${account.chainId}:${account.account}:${i}`} className="flex items-start gap-3 text-sm">
+                      <Tick ok={account.valid} />
+                      <div className="min-w-0">
+                        <p className="text-ink-2"><span className="font-mono">{short(account.account)}</span> · chain {account.chainId}</p>
+                        <p className="break-words font-mono text-xs text-ink-3">{account.detail}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {delegatedKeys.length > 0 && (
+              <div className="mt-5">
+                <h3 className="text-sm font-medium">Records it may edit itself</h3>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {delegatedKeys.map((key) => (
+                    <span key={key} className="px px-sm bg-card-2 px-2.5 py-1 font-mono text-xs text-ink-2">
+                      {key}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-3 text-sm text-ink-3">Delegated by its owner with ENSv2 resolver roles.</p>
+              </div>
+            )}
+          </section>
         )}
       </div>
     </div>
