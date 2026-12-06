@@ -25,7 +25,7 @@ export default function Lab() {
   const [auto, setAuto] = useState(false)
   const done = [start, pay, rep, retry, fresh].filter(Boolean).length
 
-  useGSAP(() => gsap.from('[data-step]', { opacity: 0, y: 30, duration: 0.8, ease: 'expo.out', stagger: 0.12 }), { scope: root })
+  useGSAP(() => gsap.from('[data-step]', { opacity: 0, y: 30, duration: 0.8, ease: 'expo.out', stagger: 0.12, clearProps: 'opacity,transform' }), { scope: root })
 
   const set = (n: number, s: Status) => setStatus((p) => ({ ...p, [n]: s }))
   async function run<T>(n: number, busy: string, fn: () => Promise<T>, ok: (r: T) => Status): Promise<T | null> {

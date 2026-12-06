@@ -35,7 +35,7 @@ export default function Console() {
   useGSAP(
     () => {
       if (!ready) return
-      gsap.from('[data-step]', { opacity: 0, y: 30, duration: 0.8, ease: 'expo.out', stagger: 0.12 })
+      gsap.from('[data-step]', { opacity: 0, y: 30, duration: 0.8, ease: 'expo.out', stagger: 0.12, clearProps: 'opacity,transform' })
     },
     { scope: root, dependencies: [ready] },
   )

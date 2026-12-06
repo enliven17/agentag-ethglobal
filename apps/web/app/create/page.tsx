@@ -47,7 +47,7 @@ export default function Create() {
   }, [ready, made, mandated, revoked])
 
   useGSAP(() => {
-    if (ready) gsap.from('[data-step]', { opacity: 0, y: 30, duration: 0.8, ease: 'expo.out', stagger: 0.12 })
+    if (ready) gsap.from('[data-step]', { opacity: 0, y: 30, duration: 0.8, ease: 'expo.out', stagger: 0.12, clearProps: 'opacity,transform' })
   }, { scope: root, dependencies: [ready] })
 
   const valid = /^[a-z0-9][a-z0-9-]{2,19}$/.test(label) && !label.endsWith('-')
