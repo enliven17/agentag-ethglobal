@@ -25,7 +25,8 @@ export function agentag(options: AgentagOptions): RequestHandler {
       res.status(401).json({ error: 'agent identity required', headers: ['x-agent-name', 'x-agent-sig', 'x-agent-ts'] })
       return
     }
-    if (Math.abs(Date.now() / 1000 - Number(ts)) > maxSkew) {
+    // a non-numeric timestamp would make the skew test NaN and pass it
+    if (!/^\d{1,12}$/.test(ts) || Math.abs(Date.now() / 1000 - Number(ts)) > maxSkew) {
       res.status(401).json({ error: 'stale signature' })
       return
     }
