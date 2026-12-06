@@ -21,7 +21,8 @@
     "express": "^5.3.0",
     "viem": "^2.58.10",
     "zod": "^4.6.7",
-    "setup": "workspace:*"
+    "setup": "workspace:*",
+    "@agentag/guard": "workspace:*"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

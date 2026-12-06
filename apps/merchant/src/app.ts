@@ -2,8 +2,9 @@ import express, { type RequestHandler } from 'express'
 import { paymentMiddleware } from '@x402/express'
 import { x402ResourceServer, HTTPFacilitatorClient } from '@x402/core/server'
 import { ExactHederaScheme } from '@x402/hedera/exact/server'
-import { verifyMessage, type Address } from 'viem'
-import { agentMessage, DEFAULT_TRUST_POLICY, hederaEvmAddress, pqVerify, toJSON, verifyAgent, type Verdict } from '@agentag/core'
+import { type Address } from 'viem'
+import { DEFAULT_TRUST_POLICY, hederaEvmAddress, toJSON, verifyAgent, type Verdict } from '@agentag/core'
+import { agentag } from '@agentag/guard'
 import { payOnce, type AgentKeys } from 'agent/pay'
 import { MODEL, runAgent } from './brain.ts'
 import { sql, takeQuota } from './db.ts'
@@ -22,7 +23,6 @@ const PAY_TO = env('MERCHANT_HEDERA_ID')
 const BASE = process.env.MERCHANT_URL ?? 'http://localhost:4021'
 const HOST = new URL(BASE).hostname
 const PRICE = 100_000n // tinybars, 0.001 HBAR
-const MAX_SKEW = 300
 
 type Ctx = { transportContext?: unknown }
 const agentName = (ctx: Ctx) =>
@@ -31,39 +31,19 @@ const agentName = (ctx: Ctx) =>
 // verdicts by agent name, filled by the guard and read by the payment hooks
 const seen = new Map<string, Verdict>()
 
-const guard: RequestHandler = async (req, res, next) => {
-  const name = req.header('x-agent-name')
-  const sig = req.header('x-agent-sig') as `0x${string}` | undefined
-  const ts = req.header('x-agent-ts')
-  if (!name || !sig || !ts) {
-    res.status(401).json({ error: 'agent identity required', headers: ['x-agent-name', 'x-agent-sig', 'x-agent-ts'] })
-    return
-  }
-  if (Math.abs(Date.now() / 1000 - Number(ts)) > MAX_SKEW) {
-    res.status(401).json({ error: 'stale signature' })
-    return
-  }
-  try {
-    const verdict = await verifyAgent({ name, mandateAddress: MANDATE, topicId: TOPIC, host: HOST, amount: PRICE, rpcUrl: process.env.SEPOLIA_RPC_URL, trustPolicy: process.env.TRUST_POLICY === 'on' ? DEFAULT_TRUST_POLICY : null })
-    const message = agentMessage(name, req.method, req.originalUrl.split('?')[0], ts)
-    const signed = !!verdict.address && (await verifyMessage({ address: verdict.address, message, signature: sig }).catch(() => false))
-    const b = (h: string) => Buffer.from(req.header(h) ?? '', 'base64')
-    const pqSigned = pqVerify(verdict.pq, b('x-agent-pq-key'), message, b('x-agent-pq-sig'))
-    verdict.checks.unshift(
-      { id: 'key', ok: signed, label: 'Request signed by the agent key' },
-      { id: 'pq-key', ok: pqSigned, label: 'Request signed by its post-quantum key' },
-    )
-    verdict.allowed &&= signed && pqSigned
-    if (!verdict.allowed) {
-      res.status(403).type('json').send(toJSON({ error: 'agent not trusted', verdict }))
-      return
-    }
-    seen.set(verdict.name, verdict)
-    next()
-  } catch (err) {
-    console.error('verify failed', err)
-    res.status(502).json({ error: 'could not verify agent' })
-  }
+// the same check any merchant gets from @agentag/guard; the verdict is kept for the payment hooks
+const check = agentag({
+  mandateAddress: MANDATE,
+  topicId: TOPIC,
+  host: HOST,
+  amount: PRICE,
+  rpcUrl: process.env.SEPOLIA_RPC_URL,
+  verifyOptions: { trustPolicy: process.env.TRUST_POLICY === 'on' ? DEFAULT_TRUST_POLICY : null },
+})
+const remember: RequestHandler = (_req, res, next) => {
+  const verdict = res.locals.agentag as Verdict
+  seen.set(verdict.name, verdict)
+  next()
 }
 
 const server = new x402ResourceServer(new HTTPFacilitatorClient({ url: process.env.FACILITATOR_URL ?? 'https://api.testnet.blocky402.com' }))
@@ -127,7 +107,7 @@ app.get('/', (_req, res) =>
 
 app.get('/health', (_req, res) => res.json({ ok: true, payTo: PAY_TO, price: PRICE.toString() }))
 
-app.use('/signal', guard)
+app.use('/signal', check, remember)
 app.use(
   paymentMiddleware(
     {
