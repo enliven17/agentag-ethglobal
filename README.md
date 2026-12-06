@@ -85,6 +85,22 @@ Everything runs on public testnets, with nothing to install:
 
 The agent report page shows all three in an "On ENS" panel.
 
+## New owners earn trust
+
+A banned owner can make a new passkey, but it comes with no history. With `TRUST_POLICY=on` (live on the merchant), a new owner gets a starter allowance of 0.01 HBAR a day across all of its agents. It becomes established after three clean payments from trusted merchants and a day of history. So a ban costs the owner its reputation, and starting over means starting small. The agent report shows the owner's tier and what is left today.
+
+## Add it to your merchant
+
+`@agentag/guard` is the whole check as one Express middleware, placed before your x402 paywall. Our own merchant runs on it.
+
+```ts
+import { agentag } from '@agentag/guard'
+
+app.use('/paid', agentag({ mandateAddress, topicId, host: 'shop.example', amount: 100_000n }))
+```
+
+`payerIsAgent()` ties the Hedera payer to the verified agent in an `onAfterVerify` hook. See [packages/guard/README.md](packages/guard/README.md).
+
 ## Who can write the record
 
 The HCS topic is public: any Hedera account can submit to it. agentag counts a receipt or a report only when it comes from a trusted merchant account (`TRUSTED_REPORTERS`, by default the two demo merchants `0.0.11746372` and `0.0.11759049`). Two throwaway accounts cannot ban an owner, and a forged receipt cannot use up an agent's spending cap. The soak run checks this against the live topic.
@@ -218,7 +234,8 @@ apps/web        Next.js site: home, agent check, owner console, docs, verify API
 apps/merchant   x402 merchant with the identity guard, deployed to Vercel
 apps/agent      paying agent, hybrid signatures
 apps/setup      keys, on-chain bring up, end to end tests
-packages/core   verifyAgent, ML-DSA helpers, HCS reputation
+packages/core   verifyAgent, ML-DSA helpers, HCS reputation, owner trust tiers, ENSIP helpers
+packages/guard  @agentag/guard: the check as one Express middleware
 contracts       AgentMandate (Foundry)
 brand           logo, icons, banners, all generated from code
 ```
