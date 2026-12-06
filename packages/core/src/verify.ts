@@ -4,7 +4,7 @@ import { chain, KEYS, UNIVERSAL_RESOLVER } from './config.ts'
 import { mandateAbi } from './mandate.ts'
 import { PQ_ALG } from './pq.ts'
 import { checkIdentity, type Identity } from './identity.ts'
-import { assetLabel, decodePaymentPreference, delegatedTextKeys, readData, readOwnedAccounts, resolverOf, type Asset, type OwnedAccount } from './ensip.ts'
+import { HEDERA_TESTNET, assetLabel, decodePaymentPreference, delegatedTextKeys, readData, readOwnedAccounts, resolverOf, type Asset, type OwnedAccount } from './ensip.ts'
 import { readTopic, summarize, trustedReporters, type Entry, type Reputation } from './reputation.ts'
 
 // optional checks are shown but do not decide whether the agent is allowed
@@ -105,7 +105,8 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
     { id: 'identity', ok: !!identity?.linked, label: 'Listed in the ERC-8004 agent registry', detail: identity?.detail ?? 'no agent-erc8004-id record', optional: true },
     {
       id: 'accounts',
-      ok: !!address && accounts.some((a) => a.valid && a.account.toLowerCase() === address.toLowerCase()),
+      // the account that pays over x402 is the agent's Hedera account, so its consent must be for Hedera
+      ok: !!address && accounts.some((a) => a.valid && a.chainId === HEDERA_TESTNET && a.account.toLowerCase() === address.toLowerCase()),
       label: 'Its payment account signed consent on ENS (ENSIP-28)',
       detail: accounts.length ? accounts.map((a) => `${a.account.slice(0, 6)}…${a.account.slice(-4)} on chain ${a.chainId}: ${a.detail}`).join('; ') : 'no accounts listed',
       optional: true,

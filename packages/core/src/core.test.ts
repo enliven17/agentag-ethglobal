@@ -95,6 +95,11 @@ test('ERC-7930 assets match the ENSIP-31 examples and round trip', () => {
   assert.equal(pref, '0x00010000010114a0b86991c6218b36c1d19d4a2e9eb0ce3606eb480001000002210514833589fcd6edb6e08f4c7c32d4f71b54bda0291300010000010100')
   assert.deepEqual(decodePaymentPreference(encodePaymentPreference([{ chainId: 296, token: null }])), [{ chainId: 296, token: null }])
   assert.equal(decodePaymentPreference('0x0001000001'), null) // truncated entry voids the record
+  // both lengths zero is forbidden by ERC-7930, and voids the record
+  assert.equal(decodePaymentPreference(`${encodePaymentPreference([{ chainId: 296, token: null }])}000100000000`), null)
+  // a well-formed Solana entry is skipped, not fatal
+  const solana = '00010002' + '20' + '45296998a6f8e2a784db5d9f95e18fc23f70441a1039446801089879b08c7ef0' + '00'
+  assert.deepEqual(decodePaymentPreference(`${encodePaymentPreference([{ chainId: 296, token: null }])}${solana}` as `0x${string}`), [{ chainId: 296, token: null }])
 })
 
 test('ENSIP-28 consent hashes match the spec constants', () => {
@@ -116,8 +121,27 @@ test('ENSIP-28 records verify a real signature and reject a stranger', async () 
       const { encodeAbiParameters } = await import('viem')
       return [encodeAbiParameters([{ type: 'bytes' }], [key ? records[key] : '0x']), '0x0']
     } }
-    const got = await readOwnedAccounts(fake as never, name)
+    // an EOA: no code on its chain, so ecrecover decides
+    const got = await readOwnedAccounts(fake as never, name, undefined, () => ({ getCode: async () => '0x' }) as never)
     assert.equal(got.length, 1)
     assert.equal(got[0].valid, want)
   }
+})
+
+test('ENSIP-28: a contract account is checked with ERC-1271, not ecrecover', async () => {
+  const acct = privateKeyToAccount(`0x${'42'.repeat(32)}`)
+  const name = 'bot.example.eth'
+  const expiresAt = BigInt(Math.floor(Date.now() / 1000) + 86400)
+  const signature = await acct.signTypedData({ domain: consentDomain(), types: consentTypes, primaryType: 'Consent', message: { node: namehash(name), accountChainId: 296n, account: acct.address, expiresAt } })
+  const records = ownedAccountRecords([{ chainId: 296, account: acct.address, expiresAt, signature }])
+  const { encodeAbiParameters } = await import('viem')
+  const fake = { readContract: async ({ args }: { args: [string, string] }) => {
+    const key = Object.keys(records).sort((a, b) => b.length - a.length).find((k) => args[1].includes(toHex(k).slice(2)))
+    return [encodeAbiParameters([{ type: 'bytes' }], [key ? records[key] : '0x']), '0x0']
+  } }
+  // the account has code (EIP-7702 style) and its ERC-1271 says no: a valid EOA signature must not pass
+  const reader = () => ({ getCode: async () => '0xef0100', readContract: async () => '0xffffffff' }) as never
+  const got = await readOwnedAccounts(fake as never, name, undefined, reader)
+  assert.equal(got[0].valid, false)
+  assert.match(got[0].detail, /rejected/)
 })
