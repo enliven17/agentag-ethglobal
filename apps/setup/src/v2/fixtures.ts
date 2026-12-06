@@ -19,6 +19,14 @@ const fields = {
   revoke: v2.fieldsFor('revoke', { agentId }),
   'withdraw-agent': v2.fieldsFor('withdraw-agent', { agentId, to: target, amount: 1000n }),
   pay: v2.fieldsFor('pay', { merchantId, amount: 1000n }),
+  unbond: v2.fieldsFor('unbond'),
+  'withdraw-bond': v2.fieldsFor('withdraw-bond', { to: target }),
+  appeal: v2.fieldsFor('appeal'),
+  resolve: v2.fieldsFor('resolve', { ownerId, upheld: true }),
+  'approve-attester': v2.fieldsFor('approve-attester', { attesterId: toHex(0xee, { size: 32 }), active: true }),
+  attest: v2.fieldsFor('attest', { ownerId, nullifier: toHex(0xff, { size: 32 }) }),
+  'open-tab': v2.fieldsFor('open-tab', { merchantId, amount: 1000n, expiry: 2000000000n }),
+  voucher: v2.fieldsFor('voucher', { tabId: v2.tabIdOf(agentId, 7n), cumulative: 100n }),
 } satisfies Record<v2.Action, Hex>
 
 const { publicKey, secretKey, keyId } = v2.pqKeys(`0x${'22'.repeat(32)}`)

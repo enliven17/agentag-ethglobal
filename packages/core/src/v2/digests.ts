@@ -12,6 +12,14 @@ export const ACTIONS = {
   revoke: keccak256(toHex('revoke')),
   'withdraw-agent': keccak256(toHex('withdraw-agent')),
   pay: keccak256(toHex('pay')),
+  unbond: keccak256(toHex('unbond')),
+  'withdraw-bond': keccak256(toHex('withdraw-bond')),
+  appeal: keccak256(toHex('appeal')),
+  resolve: keccak256(toHex('resolve')),
+  'approve-attester': keccak256(toHex('approve-attester')),
+  attest: keccak256(toHex('attest')),
+  'open-tab': keccak256(toHex('open-tab')),
+  voucher: keccak256(toHex('voucher')),
 } as const
 
 export type Action = keyof typeof ACTIONS
@@ -26,11 +34,33 @@ type FieldArgs =
   | [action: 'revoke', fields: { agentId: Hex }]
   | [action: 'withdraw-agent', fields: { agentId: Hex, to: Address, amount: bigint }]
   | [action: 'pay', fields: { merchantId: Hex, amount: bigint }]
+  | [action: 'unbond']
+  | [action: 'withdraw-bond', fields: { to: Address }]
+  | [action: 'appeal']
+  | [action: 'resolve', fields: { ownerId: Hex, upheld: boolean }]
+  | [action: 'approve-attester', fields: { attesterId: Hex, active: boolean }]
+  | [action: 'attest', fields: { ownerId: Hex, nullifier: Hex }]
+  | [action: 'open-tab', fields: { merchantId: Hex, amount: bigint, expiry: bigint }]
+  | [action: 'voucher', fields: { tabId: Hex, cumulative: bigint }]
 
 export function fieldsFor(...args: FieldArgs): Hex {
   switch (args[0]) {
     case 'enroll':
+    case 'unbond':
+    case 'appeal':
       return '0x'
+    case 'withdraw-bond':
+      return encodeAbiParameters([{ type: 'address' }], [args[1].to])
+    case 'resolve':
+      return encodeAbiParameters([{ type: 'bytes32' }, { type: 'bool' }], [args[1].ownerId, args[1].upheld])
+    case 'approve-attester':
+      return encodeAbiParameters([{ type: 'bytes32' }, { type: 'bool' }], [args[1].attesterId, args[1].active])
+    case 'attest':
+      return encodeAbiParameters([{ type: 'bytes32' }, { type: 'bytes32' }], [args[1].ownerId, args[1].nullifier])
+    case 'open-tab':
+      return encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint128' }, { type: 'uint64' }], [args[1].merchantId, args[1].amount, args[1].expiry])
+    case 'voucher':
+      return encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint128' }], [args[1].tabId, args[1].cumulative])
     case 'merchant-enroll':
       return encodeAbiParameters([{ type: 'address' }, { type: 'bytes32' }], [args[1].payTo, args[1].hostHash])
     case 'approve-merchant':
@@ -52,6 +82,9 @@ export function fieldsFor(...args: FieldArgs): Hex {
       return encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint128' }], [args[1].merchantId, args[1].amount])
   }
 }
+
+export const tabIdOf = (agentId: Hex, tabNonce: bigint): Hex =>
+  keccak256(encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint256' }], [agentId, tabNonce]))
 
 export function actionDigest({ chainId, target, action, signer, nonce, fields }: {
   chainId: number | bigint

@@ -27,6 +27,7 @@ export async function createPasskey(label: string): Promise<Passkey> {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }], // ES256, P-256
       authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
+      extensions: { prf: {} },
     },
   })) as PublicKeyCredential | null
   if (!cred) throw new Error('Passkey creation was cancelled')
