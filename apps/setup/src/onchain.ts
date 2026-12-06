@@ -43,6 +43,16 @@ if (!env.HCS_TOPIC_ID) {
 }
 log(env.HCS_TOPIC_ID)
 
+step('Second merchant (a distinct trusted reporter, so two merchants can ban an owner)')
+if (!env.MERCHANT2_KEY) {
+  const key = PrivateKey.generateECDSA()
+  const tx = await new AccountCreateTransaction().setECDSAKeyWithAlias(key).setInitialBalance(new Hbar(5)).execute(hedera)
+  const { accountId } = await tx.getReceipt(hedera)
+  save({ MERCHANT2_KEY: key.toStringRaw(), MERCHANT2_HEDERA_ID: accountId!.toString() })
+}
+if (!env.TRUSTED_REPORTERS) save({ TRUSTED_REPORTERS: [env.MERCHANT_HEDERA_ID, env.MERCHANT2_HEDERA_ID].join(',') })
+log(`trusted reporters ${env.TRUSTED_REPORTERS}`)
+
 step('Agent wallet')
 if (!env.AGENT_PRIVATE_KEY) {
   const hex = generatePrivateKey()
@@ -90,15 +100,17 @@ log(`${agentName} points at the agent wallet`)
 
 step('Mandate signed by the owner passkey')
 const existing = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'mandateOf', args: [agent] })
-if (existing.owner === ownerId && !existing.revoked && Number(existing.expiry) > Date.now() / 1000 + 86400) log('already active')
+// the hosts the agent may pay: MANDATE_SCOPE, or the merchant's host plus localhost for local runs
+const merchantHost = new URL(env.MERCHANT_URL || 'http://localhost:4021').hostname
+const scope = env.MANDATE_SCOPE || [...new Set([merchantHost, 'localhost'])].join(',')
+if (existing.owner === ownerId && !existing.revoked && existing.scope === scope && Number(existing.expiry) > Date.now() / 1000 + 86400) log(`already active for ${scope}`)
 else {
   const cap = 50n * 100_000_000n // 50 HBAR in tinybars
   const expiry = BigInt(Math.floor(Date.now() / 1000) + 7 * 86400)
-  const scope = 'localhost'
   const digest = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'issueDigest', args: [ownerId, agent, cap, expiry, scope] })
   const { request } = await pub.simulateContract({ account, address: MANDATE, abi: mandateAbi, functionName: 'issue', args: [owner.qx, owner.qy, agent, cap, expiry, scope, signDigest(owner, digest)] })
   await pub.waitForTransactionReceipt({ hash: await wallet.writeContract(request) })
-  log('50 HBAR, localhost only, 7 days')
+  log(`50 HBAR, ${scope}, 7 days`)
 }
 
 step('Verify')
