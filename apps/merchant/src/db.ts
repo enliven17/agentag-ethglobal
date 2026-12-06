@@ -1,0 +1,54 @@
+import { neon } from '@neondatabase/serverless'
+
+// Shared Postgres for every serverless instance: demo quotas, the relayer lock, lab runs and created agents
+export const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null
+
+let ready: Promise<unknown> | null = null
+export function migrate() {
+  if (!sql) throw new Error('DATABASE_URL is required')
+  ready ??= (async () => {
+    await sql`create table if not exists demo_runs (id bigserial primary key, ip text not null, at timestamptz not null default now())`
+    await sql`create table if not exists locks (name text primary key, until timestamptz not null)`
+    await sql`create table if not exists lab_runs (id text primary key, ip text not null, state jsonb not null, at timestamptz not null default now())`
+    await sql`create table if not exists made_agents (name text primary key, owner text not null, label text not null, state jsonb not null, ip text not null, at timestamptz not null default now())`
+  })().catch((e) => {
+    ready = null
+    throw e
+  })
+  return ready
+}
+
+// A lease in Postgres: held only while nonces are handed out and transactions broadcast
+export async function withLock<T>(name: string, fn: () => Promise<T>, leaseMs = 30_000): Promise<T> {
+  await migrate()
+  const db = sql!
+  for (let i = 0; ; i++) {
+    const got = await db`insert into locks (name, until) values (${name}, now() + ${`${leaseMs} milliseconds`}::interval)
+      on conflict (name) do update set until = excluded.until where locks.until < now() returning name`
+    if (got.length) break
+    if (i > 120) throw new Error(`lock ${name} is busy`)
+    await new Promise((r) => setTimeout(r, 400))
+  }
+  try {
+    return await fn()
+  } finally {
+    await db`delete from locks where name = ${name}`
+  }
+}
+
+// count-and-insert in one locked transaction, so instances cannot both take the last slot
+export async function takeQuota(table: 'demo_runs', ip: string, perIpSeconds: number, perHour: number, lockId: number): Promise<'ok' | 'ip' | 'hour'> {
+  await migrate()
+  const db = sql!
+  const rows = await db.transaction((tx) => [
+    tx`select pg_advisory_xact_lock(${lockId})`,
+    tx`insert into demo_runs (ip)
+      select ${`${table}:${lockId}:${ip}`} where
+        (select count(*) from demo_runs where ip = ${`${table}:${lockId}:${ip}`} and at > now() - ${`${perIpSeconds} seconds`}::interval) = 0
+        and (select count(*) from demo_runs where ip like ${`${table}:${lockId}:%`} and at > now() - interval '1 hour') < ${perHour}
+      returning id`,
+  ])
+  if ((rows[1] as unknown[]).length) return 'ok'
+  const [{ mine }] = (await db`select count(*)::int as mine from demo_runs where ip = ${`${table}:${lockId}:${ip}`} and at > now() - ${`${perIpSeconds} seconds`}::interval`) as { mine: number }[]
+  return mine ? 'ip' : 'hour'
+}
