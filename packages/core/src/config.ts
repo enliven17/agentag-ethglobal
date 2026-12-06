@@ -19,6 +19,8 @@ export const KEYS = {
   pq: 'agent-pq-key',
   // on the agent name: its ERC-8004 agent id, so a verifier knows which ENSIP-25 record to read
   erc8004: 'agent-erc8004-id',
+  // on the agent name: a status line the agent itself keeps up to date, by delegated right
+  status: 'agent-status',
 } as const
 
 // ERC-7930 interop address for a 20-byte EVM address on chain `id`

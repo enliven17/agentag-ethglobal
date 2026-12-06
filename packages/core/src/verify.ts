@@ -4,6 +4,7 @@ import { chain, KEYS, UNIVERSAL_RESOLVER } from './config.ts'
 import { mandateAbi } from './mandate.ts'
 import { PQ_ALG } from './pq.ts'
 import { checkIdentity, type Identity } from './identity.ts'
+import { assetLabel, decodePaymentPreference, delegatedTextKeys, readData, readOwnedAccounts, resolverOf, type Asset, type OwnedAccount } from './ensip.ts'
 import { readTopic, summarize, trustedReporters, type Entry, type Reputation } from './reputation.ts'
 
 // optional checks are shown but do not decide whether the agent is allowed
@@ -14,12 +15,16 @@ export type Verdict = {
   parent: string
   address: Address | null
   context: string | null
+  status: string | null // agent-status, written by the agent itself
   endpoint: string | null
   pq: string | null // post-quantum key commitment from ENS
   owner: string | null
   mandate: { cap: bigint; expiry: number; revoked: boolean; scope: string[] } | null
   reputation: Reputation | null
   identity: Identity | null
+  payments: (Asset & { label: string })[] | null // ENSIP-31: how this agent prefers to be paid
+  accounts: OwnedAccount[] // ENSIP-28: accounts the agent operates, each with signed consent
+  delegation: { resolver: string; keys: string[] } | null // records the owner lets the agent edit itself
   checks: Check[]
   allowed: boolean
 }
@@ -38,6 +43,9 @@ export type VerifyInput = {
 
 const ZERO = `0x${'0'.repeat(64)}`
 
+// text records an owner may hand to its agent to keep up to date itself
+export const DELEGABLE_KEYS = ['agent-status', 'agent-context']
+
 // the bare hostname of whatever a caller passes: host, host:port or a full URL
 export const hostOf = (host: string) => host.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].replace(/:\d+$/, '')
 
@@ -54,15 +62,24 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
   const ens = { universalResolverAddress: UNIVERSAL_RESOLVER }
   const text = (n: string, key: string) => client.getEnsText({ name: n, key, ...ens }).catch(() => null)
 
-  const [address, context, endpoint, linkedOwner, pq, agentId] = await Promise.all([
+  const [address, context, endpoint, linkedOwner, pq, agentId, status] = await Promise.all([
     client.getEnsAddress({ name, ...ens }).catch(() => null),
     text(name, KEYS.context),
     text(name, KEYS.web),
     text(parent, KEYS.owner),
     text(name, KEYS.pq),
     text(name, KEYS.erc8004),
+    text(name, KEYS.status),
   ])
-  const identity = await checkIdentity(client, name, agentId, text).catch(() => null)
+  const [identity, paymentRaw, accounts, resolver] = await Promise.all([
+    checkIdentity(client, name, agentId, text).catch(() => null),
+    readData(client, name, 'payment-preference'),
+    readOwnedAccounts(client, name).catch(() => []),
+    resolverOf(client, name),
+  ])
+  const payments = decodePaymentPreference(paymentRaw)?.map((a) => ({ ...a, label: assetLabel(a) })) ?? null
+  const keys = address && resolver ? await delegatedTextKeys(client, resolver, address, DELEGABLE_KEYS) : []
+  const delegation = resolver && keys.length ? { resolver, keys } : null
 
   const raw = address
     ? await client.readContract({ address: input.mandateAddress, abi: mandateAbi, functionName: 'mandateOf', args: [address] })
@@ -86,9 +103,16 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
     { id: 'quantum', ok: !!pq?.startsWith(`${PQ_ALG}:`), label: 'Publishes a post-quantum signing key', detail: pq ?? undefined },
     { id: 'record', ok: !!reputation && !reputation.banned, label: 'Owner record is clean', detail: reputation ? `${reputation.receipts} payments, ${reputation.reporters} reporters` : undefined },
     { id: 'identity', ok: !!identity?.linked, label: 'Listed in the ERC-8004 agent registry', detail: identity?.detail ?? 'no agent-erc8004-id record', optional: true },
+    {
+      id: 'accounts',
+      ok: !!address && accounts.some((a) => a.valid && a.account.toLowerCase() === address.toLowerCase()),
+      label: 'Its payment account signed consent on ENS (ENSIP-28)',
+      detail: accounts.length ? accounts.map((a) => `${a.account.slice(0, 6)}…${a.account.slice(-4)} on chain ${a.chainId}: ${a.detail}`).join('; ') : 'no accounts listed',
+      optional: true,
+    },
   ]
 
-  return { name, parent, address, context, endpoint, pq, owner, mandate, reputation, identity, checks, allowed: checks.every((c) => c.ok || c.optional) }
+  return { name, parent, address, context, status, endpoint, pq, owner, mandate, reputation, identity, payments, accounts, delegation, checks, allowed: checks.every((c) => c.ok || c.optional) }
 }
 
 // What an agent signs with its wallet key on every request, so a name cannot be borrowed

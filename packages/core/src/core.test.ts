@@ -4,6 +4,9 @@ import { interop, registrationKey } from './config.ts'
 import { summarize, parseMessage, trustedReporters, DEFAULT_TRUSTED_REPORTERS, type Entry } from './reputation.ts'
 import { inScope } from './verify.ts'
 import { decodeRegistration, registrationFile } from './identity.ts'
+import { consentDomain, consentTypes, decodePaymentPreference, encodePaymentPreference, interopAsset, ownedAccountRecords, readOwnedAccounts } from './ensip.ts'
+import { hashDomain, keccak256, toHex, namehash } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 import { pqCommit, pqKeys, pqSign, pqVerify } from './pq.ts'
 
 test('ERC-7930 matches the ENSIP-25 mainnet example', () => {
@@ -82,4 +85,39 @@ test('ERC-8004 registration file round trips and names the ENS agent', () => {
   assert.equal(file.registrations[0].agentId, 7)
   assert.match(file.registrations[0].agentRegistry, /^eip155:11155111:0x8004/)
   assert.equal(decodeRegistration('https://not-data'), null)
+})
+
+test('ERC-7930 assets match the ENSIP-31 examples and round trip', () => {
+  assert.equal(interopAsset({ chainId: 1, token: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' }), '0x00010000010114a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48')
+  assert.equal(interopAsset({ chainId: 8453, token: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' }), '0x0001000002210514833589fcd6edb6e08f4c7c32d4f71b54bda02913')
+  assert.equal(interopAsset({ chainId: 1, token: null }), '0x00010000010100')
+  const pref = encodePaymentPreference([{ chainId: 1, token: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' }, { chainId: 8453, token: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' }, { chainId: 1, token: null }])
+  assert.equal(pref, '0x00010000010114a0b86991c6218b36c1d19d4a2e9eb0ce3606eb480001000002210514833589fcd6edb6e08f4c7c32d4f71b54bda0291300010000010100')
+  assert.deepEqual(decodePaymentPreference(encodePaymentPreference([{ chainId: 296, token: null }])), [{ chainId: 296, token: null }])
+  assert.equal(decodePaymentPreference('0x0001000001'), null) // truncated entry voids the record
+})
+
+test('ENSIP-28 consent hashes match the spec constants', () => {
+  assert.equal(keccak256(toHex('Consent(bytes32 node,uint256 accountChainId,address account,uint256 expiresAt)')), '0x8dff32c14409d396587044aa7663b77f60b1d374ec13710f3f0acdc3a810a94d')
+  assert.equal(hashDomain({ domain: consentDomain(11155111) as never, types: { EIP712Domain: [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }] } }), '0x0e8de794261382cbb6e04b05bebc36d7e32e3461ee7f992d81fb7236a1419cd6')
+  assert.equal(hashDomain({ domain: consentDomain(1) as never, types: { EIP712Domain: [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }] } }), '0xefbd5fd6831eeaf1b039217878898cb25c5afb12a1789321e1e4b870d56bdab0')
+})
+
+test('ENSIP-28 records verify a real signature and reject a stranger', async () => {
+  const acct = privateKeyToAccount(`0x${'42'.repeat(32)}`)
+  const name = 'bot.example.eth'
+  const expiresAt = BigInt(Math.floor(Date.now() / 1000) + 86400)
+  const sign = (a: typeof acct) => a.signTypedData({ domain: consentDomain(), types: consentTypes, primaryType: 'Consent', message: { node: namehash(name), accountChainId: 296n, account: acct.address, expiresAt } })
+  for (const [signer, want] of [[acct, true], [privateKeyToAccount(`0x${'43'.repeat(32)}`), false]] as const) {
+    const records = ownedAccountRecords([{ chainId: 296, account: acct.address, expiresAt, signature: await sign(signer) }])
+    const fake = { readContract: async ({ args }: { args: [string, string] }) => {
+      // the universal resolver returns abi.encode(bytes) of data(node, key); map key back from calldata
+      const key = Object.keys(records).sort((a, b) => b.length - a.length).find((k) => args[1].includes(toHex(k).slice(2)))
+      const { encodeAbiParameters } = await import('viem')
+      return [encodeAbiParameters([{ type: 'bytes' }], [key ? records[key] : '0x']), '0x0']
+    } }
+    const got = await readOwnedAccounts(fake as never, name)
+    assert.equal(got.length, 1)
+    assert.equal(got[0].valid, want)
+  }
 })
