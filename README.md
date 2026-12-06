@@ -49,6 +49,9 @@ Two reports from different merchants ban the owner, and every agent they own is 
 
 Everything runs on public testnets, with nothing to install:
 
+- **[Lab](https://agentag-eth.vercel.app/lab): ban the owner, not the wallet.** One click makes a rogue owner `mallory-….agentag.eth` with an agent. It pays, two trusted merchants report the owner on HCS, the agent is refused, and a brand-new wallet of the same owner is refused on arrival. About two minutes of real Sepolia and Hedera transactions.
+- **[Create](https://agentag-eth.vercel.app/create): your own agent.** A passkey on your device becomes the owner of `<name>.agentag.eth` with `agent.<name>.agentag.eth` under it. You sign its mandate with the passkey (no gas), watch it pay, then revoke it and see the next payment refused. The agent's wallet is held by the merchant service, encrypted; only your passkey can sign or revoke its mandate.
+
 - **Make the demo agent pay.** Press *Make the demo agent pay* on [the home page](https://agentag-eth.vercel.app), or:
   ```bash
   curl -X POST https://agentag-merchant.vercel.app/demo/pay
@@ -124,6 +127,10 @@ pnpm dev         # the site on :3000
 ```
 
 Every setup step writes to `.env` and skips what is already done, so reruns are safe. `pnpm onchain` also creates the second merchant account, writes `TRUSTED_REPORTERS`, and reissues the mandate when `MERCHANT_URL` or `MANDATE_SCOPE` changes the allowed hosts.
+
+### Lab and Create on the merchant
+
+`apps/merchant/src/provision.ts` brings owners and agents up on request: an owner name with its own ENSv2 registry, agents under it, a mandate and a funded Hedera account. Independent Sepolia transactions are sent together with consecutive nonces under a Postgres lease, so a full owner and agent take two blocks. They need `RELAYER_PRIVATE_KEY`, `ENS_RESOLVER`, `ENS_SUBREGISTRY`, `ENS_PARENT_LABEL`, `MERCHANT2_KEY`, `MERCHANT2_HEDERA_ID`, `DATABASE_URL` and `AGENT_VAULT_KEY` on the merchant.
 
 ### Deploy the merchant
 

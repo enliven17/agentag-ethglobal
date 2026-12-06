@@ -20,9 +20,12 @@ Everything below is live on Sepolia and Hedera testnet. Keep HashScan and the si
 3. With the default task it checks, buys, and returns the HashScan transaction.
 
 ## 2:45 – 3:30 · The ban sticks to the owner, not the wallet
-1. `pnpm soak` output, or the live site: `spam.mallory-agentag-zt7.eth` was reported by two trusted merchants, so it is refused.
-2. `spam2…`, a brand-new wallet of the same owner, is refused on arrival.
-3. A report from a random account is ignored: only trusted merchants write the record.
+1. Open https://agentag-eth.vercel.app/lab and press **Run it all** (start it before recording; it takes about two minutes).
+2. Walk through the five steps: the rogue agent pays, two trusted merchants report the owner, the agent is refused, and a brand-new wallet of the same owner is refused on arrival.
+3. Mention that a report from a random account is ignored: only trusted merchants write the record.
+
+## Bonus · Make your own agent
+On https://agentag-eth.vercel.app/create a judge can do it themselves: passkey → name under agentag.eth → sign the mandate → pay → revoke → refused.
 
 ## 3:30 – 3:50 · Post-quantum
 "Every request is signed twice, secp256k1 and ML-DSA-65. ENS commits to the post-quantum key. A replayed or single-signed request gets a 403."
