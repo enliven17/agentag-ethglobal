@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@agentag/core": "workspace:*",
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/groq": "^4.0.91",
     "@hiero-ledger/sdk": "2.90.1",
     "@neondatabase/serverless": "^1.2.2",
     "@x402/core": "^2.33.0",

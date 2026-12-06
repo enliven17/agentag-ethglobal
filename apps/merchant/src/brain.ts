@@ -1,4 +1,6 @@
-import { ToolLoopAgent, isStepCount, tool } from 'ai'
+import { ToolLoopAgent, isStepCount, tool, type LanguageModel } from 'ai'
+import { groq } from '@ai-sdk/groq'
+import { google } from '@ai-sdk/google'
 import { z } from 'zod'
 import type { Address } from 'viem'
 import { verifyAgent } from '@agentag/core'
@@ -7,14 +9,46 @@ import { payOnce, type AgentKeys } from 'agent/pay'
 // The demo agent's brain: an LLM decides whether a purchase is worth making and allowed by its
 // own mandate before it pays. The merchant's guard still checks every request, so a bad decision
 // cannot spend outside the mandate; the agent just learns to not even try.
-export const MODEL = process.env.AGENT_MODEL || 'anthropic/claude-haiku-5.5'
+// Tried in order, each only when its key is set: Groq, then Gemini, then Vercel AI Gateway.
+// A provider that errors (rate limit, outage) hands the task to the next one.
+type Candidate = { label: string; model: LanguageModel }
+export function models(): Candidate[] {
+  const list: Candidate[] = []
+  if (process.env.GROQ_API_KEY) {
+    const id = process.env.AGENT_GROQ_MODEL || 'openai/gpt-oss-120b'
+    list.push({ label: `groq/${id}`, model: groq(id) })
+  }
+  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    const id = process.env.AGENT_GEMINI_MODEL || 'gemini-flash-latest'
+    list.push({ label: `google/${id}`, model: google(id) })
+  }
+  const gateway = process.env.AGENT_MODEL || 'anthropic/claude-haiku-5.5'
+  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || !list.length) list.push({ label: gateway, model: gateway })
+  return list
+}
+export const MODEL = models().map((m) => m.label).join(' → ')
 
 export type Step = { tool: string; input: unknown; output: unknown }
 
 export async function runAgent(opts: { task: string; keys: AgentKeys; merchant: string; mandate: Address; topic: string; rpcUrl?: string }) {
+  let lastError: unknown
+  for (const candidate of models()) {
+    try {
+      return { ...(await runWith(candidate, opts)), model: candidate.label }
+    } catch (err) {
+      console.error(`agent model ${candidate.label} failed`, (err as Error).message)
+      lastError = err
+    }
+  }
+  throw lastError
+}
+
+async function runWith(candidate: Candidate, opts: Parameters<typeof runAgent>[0]) {
   const { keys } = opts
+  // one payment per run, whatever the model asks for
+  let paid = false
   const agent = new ToolLoopAgent({
-    model: MODEL,
+    model: candidate.model,
     stopWhen: isStepCount(6),
     instructions: [
       `You are ${keys.name}, an AI agent that buys market data for your owner with your own Hedera wallet.`,
@@ -43,6 +77,8 @@ export async function runAgent(opts: { task: string; keys: AgentKeys; merchant: 
         description: 'Pay a merchant endpoint over x402 on Hedera testnet and return the data. Signs the request with your wallet and post-quantum keys.',
         inputSchema: z.object({ url: z.string().url() }),
         execute: async ({ url }) => {
+          if (paid) return { status: 0, paid: false, tx: null, note: 'already paid once in this task' }
+          paid = true
           const r = await payOnce(keys, new URL(url))
           const body = r.body as { verdict?: { checks?: { ok: boolean; label: string; optional?: boolean }[] } } | unknown
           const refused = (body as { verdict?: { checks?: { ok: boolean; label: string; optional?: boolean }[] } })?.verdict?.checks?.filter((c) => !c.ok && !c.optional).map((c) => c.label)
@@ -54,5 +90,5 @@ export async function runAgent(opts: { task: string; keys: AgentKeys; merchant: 
 
   const result = await agent.generate({ prompt: opts.task })
   const steps: Step[] = result.steps.flatMap((s) => s.toolResults.map((t) => ({ tool: t.toolName, input: t.input, output: t.output })))
-  return { model: MODEL, answer: result.text, steps }
+  return { answer: result.text, steps }
 }
