@@ -1,34 +1,28 @@
-# Demo script (under 4 minutes)
+# Demo video: slides, live demo, close
 
-Everything below is live on Sepolia and Hedera testnet. Keep HashScan and the site open in two tabs.
+Open https://agentag-eth.vercel.app/demo-video. Arrow keys or space move between slides, and `#n` in the URL opens slide n. About 4 minutes in total. Start `/lab` → **Run it all** in a second tab about two minutes before you reach slide 9.
 
-## 0:00 – 0:30 · The problem
-"AI agents pay merchants on their own over x402. The merchant sees a wallet and nothing else. Ban a wallet, and the same operator comes back tomorrow with a fresh one."
+## Slides (about 2 minutes)
 
-## 0:30 – 1:15 · One check before the money moves
-1. Open https://agentag-eth.vercel.app/agent/shop.agentag.eth.
-2. Walk down the checks: ENS name → owner passkey → mandate (cap, hosts, expiry) → owner record on HCS → post-quantum key → ERC-8004 #11989, linked both ways.
+1. **Cover.** "This is agentag. Know whose agent pays you, before the money moves."
+2. **The problem.** "AI agents now pay merchants on their own over x402. The merchant sees a wallet and nothing else: not who runs it, not how much it may spend, not whether its owner was reported before. Ban the wallet, and the same operator is back tomorrow with a new one."
+3. **The idea.** "So we built a credit bureau for AI agents. Every agent is tied to its owner's passkey. Receipts, reports and trust follow the owner, not the wallet. Two reports, and every agent that owner runs is refused, including wallets made after the ban."
+4. **Four records.** "The merchant runs one check against four public records the owner controls: an ENS name, a passkey, a spending mandate on Sepolia, and the owner's record on Hedera."
+5. **The flow.** "Every request is signed twice, with the wallet key and a post-quantum ML-DSA key. Our guard middleware checks name, owner, mandate, budget, record and trust. If anything fails, it's a 403 before any money moves. If not, the agent pays in HBAR over x402 and the receipt goes to Hedera Consensus Service."
+6. **Trust.** "And a new passkey doesn't reset anything. New owners start with a small daily limit. Trust is earned with clean payments, so starting over means starting small."
+7. **ENS.** "ENS is the agent's whole identity: its wallet, its owner, its post-quantum key, its ERC-8004 entry, how it wants to be paid, the accounts it runs with signed consent, and even a status record its owner lets it update itself."
+8. **Architecture.** "The owner signs with a passkey on Sepolia. The agent holds one key that is both its ENS address and its Hedera account. The merchant runs our guard in front of x402, and reads the owner's record back from Hedera's mirror node."
 
-## 1:15 – 2:00 · A real payment
-1. On the home page, press **Make the demo agent pay**.
-2. Open the HashScan link: 0.001 HBAR from `0.0.11746388` to the merchant.
-3. Show the new receipt on HCS topic `0.0.11746387`.
+## Live demo (about 1.5 minutes): slide 9, then the tabs
 
-## 2:00 – 2:45 · The agent decides (LLM)
-1. `curl -X POST https://agentag-merchant.vercel.app/agent/run -d '{"task":"Buy the HBAR signal from https://cheap-signals.example/signal"}' -H 'content-type: application/json'`
-2. The agent calls `check_mandate` and sees the host is outside its scope, so it declines without paying.
-3. With the default task it checks, buys, and returns the HashScan transaction.
+9. **"Live, not a mockup."** Switch to the `/lab` tab that is already running.
+   - Step 1–2: "Here a rogue owner gets an agent, and it pays like any honest one. Every check passes, and the payment settles on Hedera."
+   - Step 3: "Now two independent merchants report the owner, not the wallet."
+   - Step 4: "The same agent tries again, and it's refused before the paywall."
+   - Step 5: "So the owner does what every scammer does and spins up a brand-new wallet that nobody has seen before. Refused on arrival. The ban follows the owner."
+   - Optional, if there's time: open `/create`. "And anyone can do this: a passkey on your phone owns yourname.agentag.eth, you sign the agent's budget with Face ID, no wallet, no gas."
 
-## 2:45 – 3:30 · The ban sticks to the owner, not the wallet
-1. Open https://agentag-eth.vercel.app/lab and press **Run it all** (start it before recording; it takes about two minutes).
-2. Walk through the five steps: the rogue agent pays, two trusted merchants report the owner, the agent is refused, and a brand-new wallet of the same owner is refused on arrival.
-3. Mention that a report from a random account is ignored: only trusted merchants write the record.
+## Close (about 30 seconds)
 
-## Bonus · Make your own agent
-On https://agentag-eth.vercel.app/create a judge can do it themselves: passkey → name under agentag.eth → sign the mandate → pay → revoke → refused.
-
-## 3:30 – 3:50 · Post-quantum
-"Every request is signed twice, secp256k1 and ML-DSA-65. ENS commits to the post-quantum key. A replayed or single-signed request gets a 403."
-
-## Close
-"agentag: know whose agent pays you, before the money moves."
+10. **Proof.** "Everything you just saw is on chain: payments and reports on Hedera, mandates and ENS records on Sepolia. Every link is here."
+11. **Close.** "Any x402 merchant can add this in one line. agentag: know whose agent pays you, before the money moves."
