@@ -13,9 +13,9 @@ export const ENS = {
   usdc: '0x16f95D91DBa7dA3Aca778Ec053dF0FF6C6A8aA8e', // faucet MockUSDC the live oracle accepts
 } as const
 
-const ALL_ROLES = 0x1111111111111111111111111111111111111111111111111111111111111111n
+export const ALL_ROLES = 0x1111111111111111111111111111111111111111111111111111111111111111n
 const MAX_EXPIRY = (1n << 64n) - 1n
-const COIN_ETH = 60n
+export const COIN_ETH = 60n
 
 const registrarAbi = parseAbi([
   'function isAvailable(string label) view returns (bool)',
@@ -24,17 +24,17 @@ const registrarAbi = parseAbi([
   'function commit(bytes32 commitment)',
   'function register(string label, address owner, bytes32 secret, address subregistry, address resolver, uint64 duration, address paymentToken, bytes32 referrer)',
 ])
-const registryAbi = parseAbi([
+export const registryAbi = parseAbi([
   'function getSubregistry(string label) view returns (address)',
   'function getResolver(string label) view returns (address)',
   'function register(string label, address owner, address registry, address resolver, uint256 roleBitmap, uint64 expiry) returns (uint256)',
 ])
 const oracleAbi = parseAbi(['function getRegisterPrice(string label, uint64 available, uint64 duration, address paymentToken) view returns (uint256 base, uint256 premium)'])
 const erc20Abi = parseAbi(['function mint(address to, uint256 amount)', 'function approve(address spender, uint256 value) returns (bool)', 'function balanceOf(address) view returns (uint256)'])
-const factoryAbi = parseAbi(['function deployProxy(address implementation, uint256 salt, bytes data)', 'event ProxyDeployed(address indexed sender, address indexed proxyAddress, uint256 salt, address implementation)'])
+export const factoryAbi = parseAbi(['function deployProxy(address implementation, uint256 salt, bytes data)', 'event ProxyDeployed(address indexed sender, address indexed proxyAddress, uint256 salt, address implementation)'])
 const initResolverAbi = parseAbi(['function initialize((address, uint256)[] grants, bytes[] calls)'])
-const initRegistryAbi = parseAbi(['function initialize((address, uint256)[] grants)'])
-const resolverAbi = parseAbi([
+export const initRegistryAbi = parseAbi(['function initialize((address, uint256)[] grants)'])
+export const resolverAbi = parseAbi([
   'function setAddress(bytes name, uint256 coinType, bytes addressBytes)',
   'function setText(bytes name, string key, string value)',
   'function multicall(bytes[] calls) returns (bytes[])',
