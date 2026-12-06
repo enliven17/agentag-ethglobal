@@ -111,6 +111,9 @@ importers:
       '@hiero-ledger/sdk':
         specifier: 2.90.1
         version: 2.90.1
+      '@noble/post-quantum':
+        specifier: 0.7.1
+        version: 0.7.1
       viem:
         specifier: ^2.58.10
         version: 2.58.10(typescript@7.0.2)(zod@4.6.7)

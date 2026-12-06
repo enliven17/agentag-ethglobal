@@ -7,4 +7,9 @@ evm_version = "prague"
 optimizer = true
 optimizer_runs = 200
 via_ir = true
-remappings = ["@openzeppelin/=lib/openzeppelin-contracts/"]
+remappings = [
+  "@openzeppelin/=lib/openzeppelin-contracts/",
+  "mldsa-solidity/=lib/mldsa-solidity/src/",
+  "pq-verifier-interface/=lib/mldsa-solidity/lib/pq-verifier-interface/src/",
+]
+fs_permissions = [{ access = "read", path = "./test/fixtures" }]

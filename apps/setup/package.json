@@ -10,6 +10,7 @@
   "dependencies": {
     "@agentag/core": "workspace:*",
     "@hiero-ledger/sdk": "2.90.1",
+    "@noble/post-quantum": "0.7.1",
     "viem": "^2.58.10"
   },
   "devDependencies": {
