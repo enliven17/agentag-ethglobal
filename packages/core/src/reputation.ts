@@ -54,7 +54,7 @@ export function parseMessage(m: { message: string; payer_account_id: string; con
 export async function readTopic(topicId: string, mirror = MIRROR_NODE, afterSeq = 0): Promise<Entry[]> {
   const entries: Entry[] = []
   let next: string | null = `/api/v1/topics/${topicId}/messages?limit=100&order=asc${afterSeq ? `&sequencenumber=gt:${afterSeq}` : ''}`
-  for (let page = 0; next && page < 20; page++) {
+  for (let page = 0; next && page < 200; page++) {
     const res = await fetch(mirror + next)
     if (!res.ok) throw new Error(`mirror node ${res.status} for topic ${topicId}`)
     const data = (await res.json()) as { messages: Parameters<typeof parseMessage>[0][]; links?: { next?: string | null } }
@@ -64,6 +64,8 @@ export async function readTopic(topicId: string, mirror = MIRROR_NODE, afterSeq 
     }
     next = data.links?.next ?? null
   }
+  // a partial history would undercount spend and reports: refuse to decide on it
+  if (next) throw new Error(`topic ${topicId} has more messages than one read covers`)
   return entries
 }
 
