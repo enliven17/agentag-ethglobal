@@ -17,6 +17,8 @@ export const KEYS = {
   mandate: 'agent-mandate',
   // on the agent name: commitment to its post-quantum signing key, e.g. ml-dsa-65:<sha3-256>
   pq: 'agent-pq-key',
+  // on the agent name: its ERC-8004 agent id, so a verifier knows which ENSIP-25 record to read
+  erc8004: 'agent-erc8004-id',
 } as const
 
 // ERC-7930 interop address for a 20-byte EVM address on chain `id`

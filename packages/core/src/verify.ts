@@ -3,9 +3,11 @@ import { normalize } from 'viem/ens'
 import { chain, KEYS, UNIVERSAL_RESOLVER } from './config.ts'
 import { mandateAbi } from './mandate.ts'
 import { PQ_ALG } from './pq.ts'
+import { checkIdentity, type Identity } from './identity.ts'
 import { readTopic, summarize, trustedReporters, type Entry, type Reputation } from './reputation.ts'
 
-export type Check = { id: string; ok: boolean; label: string; detail?: string }
+// optional checks are shown but do not decide whether the agent is allowed
+export type Check = { id: string; ok: boolean; label: string; detail?: string; optional?: boolean }
 
 export type Verdict = {
   name: string
@@ -17,6 +19,7 @@ export type Verdict = {
   owner: string | null
   mandate: { cap: bigint; expiry: number; revoked: boolean; scope: string[] } | null
   reputation: Reputation | null
+  identity: Identity | null
   checks: Check[]
   allowed: boolean
 }
@@ -48,13 +51,15 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
   const ens = { universalResolverAddress: UNIVERSAL_RESOLVER }
   const text = (n: string, key: string) => client.getEnsText({ name: n, key, ...ens }).catch(() => null)
 
-  const [address, context, endpoint, linkedOwner, pq] = await Promise.all([
+  const [address, context, endpoint, linkedOwner, pq, agentId] = await Promise.all([
     client.getEnsAddress({ name, ...ens }).catch(() => null),
     text(name, KEYS.context),
     text(name, KEYS.web),
     text(parent, KEYS.owner),
     text(name, KEYS.pq),
+    text(name, KEYS.erc8004),
   ])
+  const identity = await checkIdentity(client, name, agentId, text).catch(() => null)
 
   const raw = address
     ? await client.readContract({ address: input.mandateAddress, abi: mandateAbi, functionName: 'mandateOf', args: [address] })
@@ -77,9 +82,10 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
     { id: 'budget', ok: !!mandate && (input.amount ?? 0n) <= remaining, label: 'Within spending cap', detail: `${remaining} left` },
     { id: 'quantum', ok: !!pq?.startsWith(`${PQ_ALG}:`), label: 'Publishes a post-quantum signing key', detail: pq ?? undefined },
     { id: 'record', ok: !!reputation && !reputation.banned, label: 'Owner record is clean', detail: reputation ? `${reputation.receipts} payments, ${reputation.reporters} reporters` : undefined },
+    { id: 'identity', ok: !!identity?.linked, label: 'Listed in the ERC-8004 agent registry', detail: identity?.detail ?? 'no agent-erc8004-id record', optional: true },
   ]
 
-  return { name, parent, address, context, endpoint, pq, owner, mandate, reputation, checks, allowed: checks.every((c) => c.ok) }
+  return { name, parent, address, context, endpoint, pq, owner, mandate, reputation, identity, checks, allowed: checks.every((c) => c.ok || c.optional) }
 }
 
 // What an agent signs with its wallet key on every request, so a name cannot be borrowed

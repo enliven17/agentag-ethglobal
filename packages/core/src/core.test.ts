@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { interop, registrationKey } from './config.ts'
 import { summarize, parseMessage, trustedReporters, DEFAULT_TRUSTED_REPORTERS, type Entry } from './reputation.ts'
 import { inScope } from './verify.ts'
+import { decodeRegistration, registrationFile } from './identity.ts'
 import { pqCommit, pqKeys, pqSign, pqVerify } from './pq.ts'
 
 test('ERC-7930 matches the ENSIP-25 mainnet example', () => {
@@ -66,4 +67,13 @@ test('trusted reporter list parses env and falls back to the default', () => {
   assert.deepEqual(trustedReporters(' 0.0.5, junk ,0.0.6'), ['0.0.5', '0.0.6'])
   assert.deepEqual(trustedReporters(''), [...DEFAULT_TRUSTED_REPORTERS])
   assert.deepEqual(trustedReporters(undefined), [...DEFAULT_TRUSTED_REPORTERS])
+})
+
+test('ERC-8004 registration file round trips and names the ENS agent', () => {
+  const uri = registrationFile({ name: 'shop.agentag.eth', description: 'd', endpoint: 'https://m.example', agentId: 7 })
+  const file = decodeRegistration(uri) as { services: { name: string; endpoint: string }[]; registrations: { agentId: number; agentRegistry: string }[] }
+  assert.ok(file.services.some((s) => s.name === 'ENS' && s.endpoint === 'shop.agentag.eth'))
+  assert.equal(file.registrations[0].agentId, 7)
+  assert.match(file.registrations[0].agentRegistry, /^eip155:11155111:0x8004/)
+  assert.equal(decodeRegistration('https://not-data'), null)
 })
