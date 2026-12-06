@@ -12,6 +12,7 @@ import { Button } from '@/components/Button'
 import { PixelMark } from '@/components/PixelMark'
 import { createPasskey, forgetPasskey, loadPasskey, signDigest, type Passkey } from '@/lib/passkey'
 import { MANDATE, publicClient } from '@/lib/chain'
+import { MERCHANT_URL } from '@/components/PayDemo'
 
 type Status = { kind: 'idle' } | { kind: 'busy'; text: string } | { kind: 'done'; text: string; hash?: string; href?: string } | { kind: 'error'; text: string }
 
@@ -162,7 +163,8 @@ function LinkStep({ owner }: { owner: string | null }) {
 function MandateStep({ keyPair, owner }: { keyPair: Passkey | null; owner: `0x${string}` | null }) {
   const [agent, setAgent] = useState('')
   const [cap, setCap] = useState('50')
-  const [sites, setSites] = useState('localhost')
+  // the live merchant by default, so a mandate made here works against it straight away
+  const [sites, setSites] = useState(new URL(MERCHANT_URL).hostname)
   const [days, setDays] = useState('7')
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 

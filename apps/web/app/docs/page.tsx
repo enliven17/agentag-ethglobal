@@ -158,7 +158,7 @@ pnpm dev         # this site on :3000
                   { id: 'pk', x: 20, y: 60, title: 'Passkey', sub: 'Face ID, P-256', tone: 'white' },
                   { id: 'relay', x: 270, y: 60, title: 'Relayer', sub: 'pays the gas' },
                   { id: 'contract', x: 520, y: 60, title: 'AgentMandate', sub: 'verifies WebAuthn' },
-                  { id: 'state', x: 770, y: 60, w: 170, title: '50 HBAR cap', sub: 'localhost, 7 days', tone: 'ghost' },
+                  { id: 'state', x: 770, y: 60, w: 170, title: '50 HBAR cap', sub: 'merchant host, 7 days', tone: 'ghost' },
                 ]}
                 links={[
                   { path: [[220, 98], [270, 98]] },
