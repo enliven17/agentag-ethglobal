@@ -1,4 +1,4 @@
-import { decodeAbiParameters, encodeAbiParameters, encodeFunctionData, hexToBytes, keccak256, namehash, parseAbi, recoverTypedDataAddress, toHex, bytesToHex, type Address, type Hex, type PublicClient } from 'viem'
+import { createPublicClient, http, decodeAbiParameters, hashTypedData, encodeAbiParameters, encodeFunctionData, hexToBytes, keccak256, namehash, parseAbi, recoverTypedDataAddress, toHex, bytesToHex, type Address, type Hex, type PublicClient } from 'viem'
 import { chain, UNIVERSAL_RESOLVER } from './config.ts'
 
 // ENSIP-24 data records, ENSIP-31 payment preferences, ENSIP-28 name owned accounts, and the
@@ -60,21 +60,26 @@ export function interopAsset(a: Asset): Hex {
 
 export const encodePaymentPreference = (assets: Asset[]): Hex => (`0x${assets.map((a) => interopAsset(a).slice(2)).join('')}`) as Hex
 
-// the whole record or nothing: a malformed entry voids it (ENSIP-31)
+// The whole record or nothing: a malformed entry voids it (ENSIP-31). Well-formed entries for
+// other chain namespaces (Solana and so on) are skipped, not treated as malformed.
 export function decodePaymentPreference(value: Hex | null): Asset[] | null {
   if (!value) return null
   const b = hexToBytes(value)
   const out: Asset[] = []
   let i = 0
   while (i < b.length) {
-    if (i + 5 > b.length || b[i] !== 0 || b[i + 1] !== 1 || b[i + 2] !== 0 || b[i + 3] !== 0) return null
+    if (i + 5 > b.length || b[i] !== 0 || b[i + 1] !== 1) return null // version 1 only
+    const evm = b[i + 2] === 0 && b[i + 3] === 0 // chain type 0x0000: EIP-155
     const refLen = b[i + 4]
     if (i + 5 + refLen + 1 > b.length) return null
-    const chainId = refLen ? Number(BigInt(bytesToHex(b.slice(i + 5, i + 5 + refLen)))) : 0
     const addrLen = b[i + 5 + refLen]
     const start = i + 6 + refLen
-    if ((addrLen !== 0 && addrLen !== 20) || start + addrLen > b.length) return null
-    out.push({ chainId, token: addrLen ? (bytesToHex(b.slice(start, start + addrLen)) as Address) : null })
+    if (start + addrLen > b.length) return null
+    if (refLen === 0 && addrLen === 0) return null // ERC-7930 forbids both empty
+    if (evm) {
+      if (refLen === 0 || (addrLen !== 0 && addrLen !== 20)) return null
+      out.push({ chainId: Number(BigInt(bytesToHex(b.slice(i + 5, i + 5 + refLen)))), token: addrLen ? (bytesToHex(b.slice(start, start + addrLen)) as Address) : null })
+    }
     i = start + addrLen
   }
   return out
@@ -105,11 +110,33 @@ export function ownedAccountRecords(entries: { chainId: number; account: Address
 
 export type OwnedAccount = { chainId: number; account: Address; valid: boolean; detail: string }
 
+// RPCs for the chains whose accounts we can inspect; an account on any other chain stays unverified
+const ACCOUNT_RPC: Record<number, string> = { 296: 'https://testnet.hashio.io/api', 11155111: 'https://ethereum-sepolia-rpc.publicnode.com' }
+const erc1271Abi = parseAbi(['function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)'])
+
+// ENSIP-28 order: an account with code answers ERC-1271 on its own chain; only a codeless one is checked by ecrecover
+export type ChainReader = (chainId: number) => PublicClient | null
+export const defaultChainReader: ChainReader = (chainId) => (ACCOUNT_RPC[chainId] ? (createPublicClient({ transport: http(ACCOUNT_RPC[chainId]) }) as PublicClient) : null)
+
+async function consentValid(chainId: number, account: Address, message: { node: Hex; accountChainId: bigint; account: Address; expiresAt: bigint }, signature: Hex, reader: ChainReader): Promise<{ valid: boolean; why?: string }> {
+  const remote = reader(chainId)
+  if (!remote) return { valid: false, why: `cannot inspect accounts on chain ${chainId}` }
+  // viem gives undefined for an account without code; a failed call is null
+  const code = await remote.getCode({ address: account }).then((c) => c ?? '0x').catch(() => null)
+  if (code === null) return { valid: false, why: `chain ${chainId} unreachable` }
+  const typed = { domain: consentDomain(), types: consentTypes, primaryType: 'Consent', message } as const
+  if (code && code !== '0x') {
+    const magic = await remote.readContract({ address: account, abi: erc1271Abi, functionName: 'isValidSignature', args: [hashTypedData(typed), signature] }).catch(() => null)
+    return magic === '0x1626ba7e' ? { valid: true } : { valid: false, why: 'contract account rejected the consent' }
+  }
+  const signer = await recoverTypedDataAddress({ ...typed, signature })
+  return signer.toLowerCase() === account.toLowerCase() ? { valid: true } : { valid: false, why: 'signature is not from this account' }
+}
+
 const words = (v: Hex) => Array.from({ length: (v.length - 2) / 64 }, (_, i) => `0x${v.slice(2 + i * 64, 2 + (i + 1) * 64)}` as Hex)
 
-// Reads every listed account and checks its consent. EOAs only: an account with code would need
-// ERC-1271 on its own chain, which we do not call here, so it is reported as unverified.
-export async function readOwnedAccounts(client: PublicClient, name: string, now = Math.floor(Date.now() / 1000)): Promise<OwnedAccount[]> {
+// Reads every listed account and checks its consent on the account's own chain.
+export async function readOwnedAccounts(client: PublicClient, name: string, now = Math.floor(Date.now() / 1000), reader: ChainReader = defaultChainReader): Promise<OwnedAccount[]> {
   const chainsRaw = await readData(client, name, 'accounts-chains')
   if (!chainsRaw) return []
   const node = namehash(name)
@@ -130,9 +157,9 @@ export async function readOwnedAccounts(client: PublicClient, name: string, now 
           else if (BigInt(now) >= expiresAt) detail = 'consent expired'
           else if (expiresAt > BigInt(now + 2 * 366 * 86400)) detail = 'consent runs past two years'
           else {
-            const signer = await recoverTypedDataAddress({ domain: consentDomain(), types: consentTypes, primaryType: 'Consent', message: { node, accountChainId: BigInt(chainId), account, expiresAt }, signature })
-            valid = signer.toLowerCase() === account.toLowerCase()
-            detail = valid ? `signed until ${new Date(Number(expiresAt) * 1000).toISOString().slice(0, 10)}` : 'signature is not from this account'
+            const r = await consentValid(chainId, account, { node, accountChainId: BigInt(chainId), account, expiresAt }, signature, reader)
+            valid = r.valid
+            detail = valid ? `signed until ${new Date(Number(expiresAt) * 1000).toISOString().slice(0, 10)}` : r.why!
           }
         } catch {
           detail = 'malformed consent'
