@@ -3,9 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { AccountCreateTransaction, Client, Hbar, PrivateKey, TopicCreateTransaction } from '@hiero-ledger/sdk'
-import { createPublicClient, createWalletClient, formatEther, http, type Hex } from 'viem'
+import { createPublicClient, createWalletClient, formatEther, http, parseEventLogs, type Hex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { chain, KEYS, mandateAbi, MIRROR_NODE, pqCommit, pqKeys, toJSON, verifyAgent } from '@agentag/core'
+import { chain, IDENTITY_REGISTRY, identityAbi, KEYS, mandateAbi, MIRROR_NODE, pqCommit, pqKeys, registrationFile, registrationKey, toJSON, verifyAgent } from '@agentag/core'
 import { readEnv, setEnv } from './env.ts'
 import { deployRegistry, deployResolver, makeSubname, registerEth, setRecords } from './ens.ts'
 import { decodeSoftKey, encodeSoftKey, newSoftKey, signDigest } from './passkey.ts'
@@ -97,6 +97,22 @@ await makeSubname(c, env.ENS_SUBREGISTRY as Hex, 'shop', resolver)
 await setRecords(c, resolver, agentName, { addr: agent, text: { [KEYS.context]: 'Buys market data for its owner', [KEYS.web]: env.MERCHANT_URL || 'http://localhost:4021', [KEYS.pq]: pqCommit(pqKeys(env.AGENT_PQ_SEED).publicKey) } })
 save({ AGENT_ENS_NAME: agentName })
 log(`${agentName} points at the agent wallet`)
+
+step('ERC-8004 identity, linked both ways with ENSIP-25')
+const description = 'Buys market data for its owner'
+if (!env.AGENT_8004_ID) {
+  const hash = await wallet.writeContract({ address: IDENTITY_REGISTRY, abi: identityAbi, functionName: 'register', args: [registrationFile({ name: agentName, description, endpoint: env.MERCHANT_URL })] })
+  const receipt = await pub.waitForTransactionReceipt({ hash })
+  const [minted] = parseEventLogs({ abi: identityAbi, eventName: 'Transfer', logs: receipt.logs })
+  save({ AGENT_8004_ID: minted.args.tokenId.toString() })
+}
+const agentId = BigInt(env.AGENT_8004_ID)
+// the registration file lists its own id, so it is written again once the id is known
+const uri = registrationFile({ name: agentName, description, endpoint: env.MERCHANT_URL, agentId })
+const currentUri = await pub.readContract({ address: IDENTITY_REGISTRY, abi: identityAbi, functionName: 'tokenURI', args: [agentId] })
+if (currentUri !== uri) await pub.waitForTransactionReceipt({ hash: await wallet.writeContract({ address: IDENTITY_REGISTRY, abi: identityAbi, functionName: 'setAgentURI', args: [agentId, uri] }) })
+await setRecords(c, resolver, agentName, { text: { [KEYS.erc8004]: agentId.toString(), [registrationKey(chain.id, IDENTITY_REGISTRY, agentId.toString())]: '1' } })
+log(`ERC-8004 #${agentId} names ${agentName}, and ${agentName} points back at it`)
 
 step('Mandate signed by the owner passkey')
 const existing = await pub.readContract({ address: MANDATE, abi: mandateAbi, functionName: 'mandateOf', args: [agent] })
