@@ -58,9 +58,9 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
         <div className="grid gap-3 md:grid-cols-3">
           <Panel title="Who runs it?" />
           <Panel title="How much may it spend?" />
-          <Panel title="Was its owner reported before?" />
+          <Panel title="Has its owner caused trouble before?" />
         </div>
-        <p data-in className="text-xl text-rec">Ban the wallet, and the same operator is back tomorrow with a new one.</p>
+        <p data-in className="text-xl text-rec">Wallets are free to create, so a banned agent comes back tomorrow as a new one.</p>
       </div>
     ),
   },
@@ -69,9 +69,9 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
     render: () => (
       <div className="grid h-full items-center gap-14 lg:grid-cols-[1fr_1.1fr]">
         <div>
-          <Headline title="A credit bureau for AI agents." />
+          <Headline title="Identity before payment." />
           <p data-in className="mt-8 max-w-lg text-xl leading-relaxed text-ink-2">
-            Every agent is tied to its owner&apos;s passkey. Receipts, reports and trust follow the owner, not the wallet.
+            agentag ties every agent to its owner&apos;s passkey. Receipts and reports follow the owner, so a ban also blocks wallets created after it.
           </p>
         </div>
         <div data-in className="px bg-plate p-6">
@@ -99,10 +99,10 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
     id: 'records',
     render: () => (
       <div className="flex h-full flex-col justify-center gap-12">
-        <Headline title="One check, four records." sub="All controlled by the owner, all public." />
+        <Headline title="One check, four records." sub="Checked before any money moves." />
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <Panel title="ENS name">Which wallet is the agent, and which owner vouches for it.</Panel>
-          <Panel title="Passkey owner">A real person or company behind it. No seed phrase, no gas.</Panel>
+          <Panel title="Passkey owner">Ties the agent to its owner. No seed phrase, no gas.</Panel>
           <Panel title="Mandate">Spending cap, allowed hosts and expiry, signed on Sepolia.</Panel>
           <Panel title="Hedera record">Every receipt and report, tied to the owner, on HCS.</Panel>
         </div>
@@ -110,40 +110,21 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
     ),
   },
   {
-    id: 'flow',
+    id: 'pq',
     render: () => (
       <div className="flex h-full flex-col justify-center gap-12">
-        <Headline title="Checked before the paywall." />
+        <Headline title="Post-quantum ready." sub="Every request is signed twice." />
         <div className="flex items-start">
-          <Box title="Agent request" sub="signed twice: wallet key + ML-DSA-65" className="flex-1" />
+          <Box title="Agent request" sub="GET /signal" className="flex-1" />
           <Dots className="mt-8" />
-          <Box title="@agentag/guard" sub="one Express middleware" className="flex-1" />
-          <Dots className="mt-8" />
-          <div className="flex flex-[1.25] flex-col items-center">
-            <Box title="Checks" sub="name · owner · mandate · budget · record · trust · post-quantum" tone="ok" className="w-full" />
-            <Dots vertical tone="rec" />
-            <Box title="403" sub="refused before any money moves" tone="rec" className="w-full" />
+          <div className="flex flex-[1.4] flex-col gap-2">
+            <Box title="secp256k1" sub="the agent's wallet key" />
+            <Box title="ML-DSA-65" sub="FIPS 204 · key committed on ENS" tone="ok" />
           </div>
           <Dots className="mt-8" />
-          <Box title="x402 payment" sub="HBAR on Hedera" className="flex-1" />
-          <Dots className="mt-8" />
-          <Box title="Receipt" sub="written to HCS" className="flex-1" />
+          <Box title="Both must pass" sub="breaking one signature isn't enough to get paid" tone="plate" className="flex-1" />
         </div>
-      </div>
-    ),
-  },
-  {
-    id: 'trust',
-    render: () => (
-      <div className="flex h-full flex-col justify-center gap-12">
-        <Headline title="A new passkey starts from zero." />
-        <div className="grid items-stretch gap-3 lg:grid-cols-[1fr_auto_1fr_1fr]">
-          <Panel title="New owner" tone="plate">0.01 HBAR a day, across all its agents.</Panel>
-          <Dots />
-          <Panel title="Established" tone="ok">3 clean payments and a day of history.</Panel>
-          <Panel title="Banned" tone="rec">Refused everywhere, every wallet.</Panel>
-        </div>
-        <p data-in className="text-2xl font-light text-pastel">Starting over means starting small.</p>
+        <p data-in className="text-xl text-ink-2">After the NSA&apos;s December 2 advisory, that matters even more.</p>
       </div>
     ),
   },
@@ -165,51 +146,63 @@ export const SLIDES: { id: string; render: () => React.ReactNode }[] = [
     ),
   },
   {
-    id: 'architecture',
+    id: 'hedera',
     render: () => (
-      <div className="flex h-full flex-col justify-center gap-10">
-        <Headline title="How it fits together." />
-        <div className="grid grid-cols-[1fr_auto_1fr_auto_1.15fr] items-center gap-2">
-          <div className="space-y-2">
-            <p data-in className="font-mono text-xs uppercase tracking-widest text-ink-3">Owner</p>
-            <Box title="Passkey" sub="WebAuthn P-256, verified on chain" tone="plate" />
-            <Box title="AgentMandate" sub="Sepolia · cap, hosts, expiry" />
-            <Box title="ENSv2" sub="Sepolia · registry + its own resolver" />
-          </div>
-          <Dots />
-          <div className="space-y-2">
-            <p data-in className="font-mono text-xs uppercase tracking-widest text-ink-3">Agent</p>
-            <Box title="Agent wallet" sub="secp256k1 = ENS address = Hedera account" tone="plate" />
-            <Box title="ML-DSA-65 key" sub="post-quantum, committed on ENS" />
-            <Box title="LLM decides" sub="Groq, Gemini fallback" />
-          </div>
-          <Dots />
-          <div className="space-y-2">
-            <p data-in className="font-mono text-xs uppercase tracking-widest text-ink-3">Merchant</p>
-            <Box title="@agentag/guard + x402" sub="Vercel" tone="ok" />
-            <Box title="x402 payment" sub="HBAR on Hedera testnet" />
-            <Box title="Hedera Consensus Service" sub="receipts and reports, read back from the mirror node" />
-          </div>
+      <div className="flex h-full flex-col justify-center gap-12">
+        <Headline title="Why Hedera." sub="Agents pay per request: it has to be cheap and fast." />
+        <div className="grid gap-3 md:grid-cols-3">
+          <Panel title="Pay in HBAR over x402">Every request is a real payment, settled in seconds for a fraction of a cent.</Panel>
+          <Panel title="A public, ordered log">Every receipt and report goes to an HCS topic that can't be edited. Any merchant reads it from the mirror node, no infrastructure to run.</Panel>
+          <Panel title="Same key, both chains">The agent's Hedera account uses the key behind its ENS address, so the merchant knows the payer is that agent.</Panel>
         </div>
       </div>
     ),
   },
   {
-    id: 'demo',
+    id: 'live',
     render: () => (
       <div className="flex h-full flex-col justify-center gap-12">
-        <Headline title="Live, not a mockup." sub="Real transactions on Sepolia and Hedera testnet." />
-        <div className="grid gap-3 lg:grid-cols-3">
+        <Headline title="Live, not a mockup." sub="End to end on Sepolia, ENSv2 and Hedera, with real x402 payments." />
+        <div className="grid gap-3 md:grid-cols-3">
+          <Panel tone="ok">
+            <span className="block text-5xl font-semibold tracking-tight text-white">11 / 11</span>
+            <span className="mt-2 block">live end-to-end tests</span>
+          </Panel>
+          <Panel tone="plate">
+            <span className="block text-5xl font-semibold tracking-tight text-white">20</span>
+            <span className="mt-2 block">scenario soak run on real networks</span>
+          </Panel>
+          <Panel tone="plate">
+            <span className="block text-5xl font-semibold tracking-tight text-white">9 / 9</span>
+            <span className="mt-2 block">checks for shop.agentag.eth, live</span>
+          </Panel>
+        </div>
+        <div data-in className="flex flex-wrap gap-x-8 gap-y-3">
+          <Ext href="/lab">/lab</Ext>
+          <Ext href="/create">/create</Ext>
+          <Ext href="/agent/shop.agentag.eth">/agent/shop.agentag.eth</Ext>
+        </div>
+      </div>
+    ),
+  },
+  {
+    id: 'next',
+    render: () => (
+      <div className="flex h-full flex-col justify-center gap-10">
+        <Headline title="What's not solved yet." sub="Owners are still cheap to create." />
+        <div className="space-y-2">
           {[
-            ['Ban the owner, not the wallet', '/lab', 'A rogue owner pays, gets reported twice, and its brand-new wallet is refused on arrival.'],
-            ['Make your own agent', '/create', 'A passkey, a name under agentag.eth, a mandate signed with Face ID.'],
-            ['Check any agent', '/agent/shop.agentag.eth', 'Nine checks, live.'],
-          ].map(([title, href, body]) => (
-            <Link key={href} href={href} data-in className="px group bg-deep p-7 text-white transition-colors duration-300 hover:bg-surface-3">
-              <p className="text-xl font-semibold tracking-tight">{title}</p>
-              <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{body}</p>
-              <p className="mt-6 font-mono text-[13px] text-pastel group-hover:underline">{href} →</p>
-            </Link>
+            ['Live', 'Fake reporters', 'Only trusted merchant accounts count toward a ban.'],
+            ['Live', 'Starter limits', 'New owners start at 0.01 HBAR a day across all their agents.'],
+            ['Next', 'Owner bonds', 'Owners post a bond, and a ban takes it away.'],
+            ['Next', 'Wallet-enforced mandates', 'The cap, hosts and expiry enforced by the agent’s own wallet, not only by merchants that check.'],
+            ['Next', 'Post-quantum owners', 'Owner keys derived from the passkey into ML-DSA, so no classical key guards money.'],
+          ].map(([state, title, body]) => (
+            <div key={title} data-in className="px px-sm flex items-center gap-5 bg-deep px-5 py-4">
+              <span className={state === 'Live' ? 'w-14 shrink-0 bg-periwinkle px-2 py-1 text-center font-mono text-xs text-white' : 'w-14 shrink-0 bg-surface-3 px-2 py-1 text-center font-mono text-xs text-ink-2'}>{state}</span>
+              <span className="w-64 shrink-0 text-[15px] font-semibold text-white">{title}</span>
+              <span className="text-[15px] text-ink-2">{body}</span>
+            </div>
           ))}
         </div>
       </div>
