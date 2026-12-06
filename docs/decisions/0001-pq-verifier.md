@@ -1,12 +1,12 @@
 # 0001 · ML-DSA verifier, parameter set and chain
 
-Date: 2026-12-06 · Status: accepted
+Date: 2026-12-06 · Status: accepted, chain amended the same day (see the end)
 
 ## Decision
 
 - **Library:** [skalenetwork/mldsa-solidity](https://github.com/skalenetwork/mldsa-solidity) v1.0.0 (MIT), commit `088fee2`, as the submodule `contracts/lib/mldsa-solidity`. It verifies FIPS 204 ML-DSA in its pure variant with an empty context, so signatures made with `@noble/post-quantum` verify unchanged. It is NIST ACVP-tested and returns `false` on malformed input instead of reverting. It is unaudited.
 - **Parameter set:** **ML-DSA-87** (CNSA 2.0).
-- **Chain for the v2 contracts:** **Sepolia (11155111)**. Hedera stays the payment rail (x402 in HBAR) and the public log (HCS).
+- **Chain for the v2 contracts:** **Base Sepolia (84532)**; see the amendment below (originally Sepolia). Hedera stays the payment rail (x402 in HBAR) and the public log (HCS).
 - **`registerParts()`:** 3 (two `registerAPart` calls and one `registerT`).
 
 The fallback candidate, ZKNoxHQ/ETHDILITHIUM (MIT, branch `mldsa87`), was not needed and was not added.
@@ -41,3 +41,17 @@ A single lab run registers two keys and verifies about ten signatures, roughly 1
 - `OwnerRegistry` and `MandateVault` deploy to Sepolia next to `AgentMandate` and the ENSv2 names. Bonds and vault balances are in Sepolia ETH.
 - x402 payments in HBAR and the HCS receipt and report log stay on Hedera, so the v1 payment path is unchanged.
 - Scope for this hackathon: bond, merchant reports and ban, and a mandate the vault enforces on-chain (cap, merchant allowlist, expiry, owner not banned), all authorised by ML-DSA-87. Out of scope for now: tabs, owner keys derived from the passkey PRF, on-chain trust tiers, attestations, appeals, and the v1 cutover.
+
+## Amendment: Base Sepolia, not Sepolia L1
+
+The first deploy to Sepolia L1 failed. Sepolia now charges about **1,550 gas per byte of deployed code** instead of 200. We measured this with `eth_estimateGas` and fitted it across contracts of different sizes. Under the 16,777,216 per-transaction cap, nothing larger than about 10 KB fits:
+
+| Contract | Runtime size | Sepolia L1 deploy | Base Sepolia deploy |
+| --- | --- | --- | --- |
+| MLDSAVerifier | 14.6 KB | 22.98M (over the cap) | 3.22M |
+| MLDSAKeyFactory | 19.1 KB | 29.93M (over the cap) | about 4M |
+| OwnerRegistry | 5.2 KB | 8.39M | about 1.2M |
+
+Key registration has the same problem: it writes data contracts of up to 24 KB each. Foundry measured with the old pricing, which is why the spike didn't catch it.
+
+The v2 contracts therefore go on **Base Sepolia (84532)**. Its gas price was about 0.006 gwei on 2026-12-06, and it still prices code at 200 gas per byte. ENS names stay on Sepolia L1, x402 payments and the HCS log stay on Hedera, and `apps/setup/src/v2/demo.ts` can target L1 again with `V2_CHAIN=sepolia` once its pricing allows.

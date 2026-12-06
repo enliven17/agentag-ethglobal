@@ -6,7 +6,8 @@
     "keys": "tsx src/keys.ts",
     "onchain": "tsx src/onchain.ts",
     "test": "tsx --test src/*.test.ts",
-    "v2:fixtures": "tsx src/v2/fixtures.ts"
+    "v2:fixtures": "tsx src/v2/fixtures.ts",
+    "v2:demo": "tsx src/v2/demo.ts"
   },
   "dependencies": {
     "@agentag/core": "workspace:*",
