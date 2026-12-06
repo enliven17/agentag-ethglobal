@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { createPublicClient, createWalletClient, encodeFunctionData, http, parseEventLogs, stringToHex, keccak256, zeroAddress, type Abi, type Address, type Hex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { AccountCreateTransaction, Client, Hbar, PrivateKey, TopicMessageSubmitTransaction } from '@hiero-ledger/sdk'
-import { chain, KEYS, mandateAbi, pqCommit, pqKeys } from '@agentag/core'
+import { chain, encodePaymentPreference, HEDERA_TESTNET, KEYS, mandateAbi, pqCommit, pqKeys, resolverRolesAbi } from '@agentag/core'
 import { ALL_ROLES, COIN_ETH, ENS, factoryAbi, initRegistryAbi, registryAbi, resolverAbi, dnsEncode } from 'setup/ens'
 import { withLock } from './db.ts'
 
@@ -59,9 +59,10 @@ export async function sendRound(calls: Call[]) {
   return receipts
 }
 
-const recordsCall = (name: string, records: { addr?: Address; text?: Record<string, string> }): Call => {
+const recordsCall = (name: string, records: { addr?: Address; text?: Record<string, string>; data?: Record<string, Hex> }): Call => {
   const dns = dnsEncode(name)
   const calls: Hex[] = []
+  for (const [k, v] of Object.entries(records.data ?? {})) calls.push(encodeFunctionData({ abi: resolverRolesAbi, functionName: 'setData', args: [dns, k, v] }))
   if (records.addr) calls.push(encodeFunctionData({ abi: resolverAbi, functionName: 'setAddress', args: [dns, COIN_ETH, records.addr] }))
   for (const [k, v] of Object.entries(records.text ?? {})) calls.push(encodeFunctionData({ abi: resolverAbi, functionName: 'setText', args: [dns, k, v] }))
   return { address: resolver(), abi: resolverAbi as Abi, functionName: 'multicall', args: [calls] }
@@ -94,6 +95,8 @@ export function newAgentWallet(): AgentWallet {
 const agentRecords = (a: AgentWallet, context: string) => ({
   addr: a.address,
   text: { [KEYS.context]: context, [KEYS.web]: process.env.MERCHANT_URL ?? '', [KEYS.pq]: pqCommit(pqKeys(a.pqSeed).publicKey) },
+  // ENSIP-31: paid in HBAR on Hedera testnet
+  data: { 'payment-preference': encodePaymentPreference([{ chainId: HEDERA_TESTNET, token: null }]) },
 })
 
 // owner name <label>.agentag.eth vouching for ownerId, with its own registry, and the first agent under it
