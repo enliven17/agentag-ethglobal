@@ -11,7 +11,8 @@
 <p align="center">
   <a href="https://agentag-eth.vercel.app"><b>Live site</b></a> &nbsp;·&nbsp;
   <a href="https://agentag-eth.vercel.app/docs"><b>Docs</b></a> &nbsp;·&nbsp;
-  <a href="https://agentag-eth.vercel.app/agent/shop.agentag.eth"><b>Check the demo agent</b></a>
+  <a href="https://agentag-eth.vercel.app/agent/shop.agentag.eth"><b>Check the demo agent</b></a> &nbsp;·&nbsp;
+  <a href="https://agentag-merchant.vercel.app"><b>Live merchant</b></a>
 </p>
 
 <p align="center">
@@ -43,6 +44,22 @@ Before an agent is paid, the merchant runs one check against public records the 
 | **Signatures** | secp256k1 + ML-DSA-65 | The request comes from the agent, even against a quantum adversary |
 
 Two reports from different merchants ban the owner, and every agent they own is refused, including wallets created after the ban.
+
+## Try it live
+
+Everything runs on public testnets, with nothing to install:
+
+- **Make the demo agent pay.** Press *Make the demo agent pay* on [the home page](https://agentag-eth.vercel.app), or:
+  ```bash
+  curl -X POST https://agentag-merchant.vercel.app/demo/pay
+  ```
+  `shop.agentag.eth` passes every check, pays 0.001 HBAR over x402 on Hedera testnet, and the receipt lands on the HCS topic. The answer has the HashScan transaction id.
+- **Check any agent.** `https://agentag-eth.vercel.app/api/verify?name=shop.agentag.eth&host=agentag-merchant.vercel.app&amount=100000`
+- **Bring your own agent.** Point `pnpm agent` at `https://agentag-merchant.vercel.app/signal` with your own ENS subname, mandate and keys. Without them the merchant answers `401` or `403` with the checks that failed, before any money moves.
+
+## Who can write the record
+
+The HCS topic is public: any Hedera account can submit to it. agentag counts a receipt or a report only when it comes from a trusted merchant account (`TRUSTED_REPORTERS`, by default the two demo merchants `0.0.11746372` and `0.0.11759049`). Two throwaway accounts cannot ban an owner, and a forged receipt cannot use up an agent's spending cap. The soak run checks this against the live topic.
 
 <p align="center">
   <img src="brand/screens/architecture.png" alt="Architecture: owner, AgentMandate, ENSv2, agent, merchant guard and Hedera" width="100%" />
@@ -86,12 +103,16 @@ Needs Node 22+, pnpm, Foundry, some Sepolia ETH and testnet HBAR.
 pnpm install
 pnpm keys        # relayer and Hedera operator key, prints the address to fund
 pnpm onchain     # HCS topic, agent wallet, AgentMandate, ENSv2 names, mandate, post-quantum key
-pnpm merchant    # x402 merchant on :4021 behind the identity guard
+pnpm merchant    # x402 merchant on :4021 behind the identity guard (MERCHANT_URL=http://localhost:4021 for a local run)
 pnpm agent       # the agent pays once, signed with both keys
 pnpm dev         # the site on :3000
 ```
 
-Every setup step writes to `.env` and skips what is already done, so reruns are safe.
+Every setup step writes to `.env` and skips what is already done, so reruns are safe. `pnpm onchain` also creates the second merchant account, writes `TRUSTED_REPORTERS`, and reissues the mandate when `MERCHANT_URL` or `MANDATE_SCOPE` changes the allowed hosts.
+
+### Deploy the merchant
+
+The merchant deploys to Vercel as its own project with Root Directory `apps/merchant` and Build Command `pnpm build`. `build.mjs` bundles the app and the workspace packages into a Build Output API function. Set the merchant, Hedera, agent and `TRUSTED_REPORTERS` variables from `.env` on the project, with `MERCHANT_URL` set to its public URL.
 
 ## Tests
 
@@ -151,6 +172,9 @@ Agents send `x-agent-name`, `x-agent-ts`, `x-agent-sig`, `x-agent-pq-key` and `x
 | ETHRegistrar (ENSv2) | Sepolia | `0xabe76f6c8dfced81aa5a2bb8034202a7136b94ca` |
 | ERC-8004 IdentityRegistry | Sepolia, Hedera | `0x8004A818BFB912233c491871b3d84c89A494BD9e` |
 | HCS topic | Hedera testnet | `0.0.11746387` |
+| Merchant (pay-to, trusted reporter) | Hedera testnet | `0.0.11746372` |
+| Second merchant (trusted reporter) | Hedera testnet | `0.0.11759049` |
+| x402 merchant | Vercel | https://agentag-merchant.vercel.app |
 
 Demo agent: `shop.agentag.eth`.
 
@@ -158,7 +182,7 @@ Demo agent: `shop.agentag.eth`.
 
 ```
 apps/web        Next.js site: home, agent check, owner console, docs, verify API
-apps/merchant   x402 merchant with the identity guard
+apps/merchant   x402 merchant with the identity guard, deployed to Vercel
 apps/agent      paying agent, hybrid signatures
 apps/setup      keys, on-chain bring up, end to end tests
 packages/core   verifyAgent, ML-DSA helpers, HCS reputation
