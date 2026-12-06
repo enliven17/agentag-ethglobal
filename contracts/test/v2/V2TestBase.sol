@@ -14,8 +14,8 @@ abstract contract V2TestBase is Test {
     bytes32 internal agent;
     bytes32 internal merchant1;
     bytes32 internal merchant2;
-    address internal constant PAY_TO_1 = address(0x1001);
-    address internal constant PAY_TO_2 = address(0x1002);
+    address payable internal constant PAY_TO_1 = payable(address(0x1001));
+    address payable internal constant PAY_TO_2 = payable(address(0x1002));
     bytes32 internal constant HOST = keccak256("shop.example");
     bytes32 internal constant REASON = keccak256("receipt");
 
@@ -28,7 +28,7 @@ abstract contract V2TestBase is Test {
         (agent,) = verifier.register("agent", 0);
         (merchant1,) = verifier.register("merchant1", 0);
         (merchant2,) = verifier.register("merchant2", 0);
-        registry = new OwnerRegistry(verifier, governor, 1 ether, 0.5 ether, 2);
+        registry = new OwnerRegistry(verifier, governor, _config());
     }
 
     function _sig(address target, bytes32 action, bytes32 signer, uint256 nonce, bytes memory fields)
@@ -44,8 +44,8 @@ abstract contract V2TestBase is Test {
     }
 
     function _merchant(bytes32 id, address payTo) internal {
-        registry.enrollMerchant{value: 0.5 ether}(
-            id, payTo, HOST, _sig(address(registry), Digests.MERCHANT_ENROLL, id, 0, abi.encode(payTo, HOST))
+        registry.enrollMerchant{value: _config().merchantBond}(
+            id, payable(payTo), HOST, _sig(address(registry), Digests.MERCHANT_ENROLL, id, 0, abi.encode(payTo, HOST))
         );
     }
 
@@ -68,8 +68,28 @@ abstract contract V2TestBase is Test {
         );
     }
 
-    function _ban() internal {
+    function _pendingBan() internal {
         _report(merchant1);
         _report(merchant2);
+    }
+
+    function _ban() internal {
+        _pendingBan();
+        vm.warp(registry.owners(owner).banAt);
+        registry.finalizeBan(owner);
+    }
+
+    function _config() internal pure returns (OwnerRegistry.Config memory cfg) {
+        cfg = OwnerRegistry.Config({
+            minBond: 1e15,
+            merchantBond: 2e16,
+            reportPenalty: 5e14,
+            unbondDelay: 30 days,
+            challengeWindow: 120,
+            banThreshold: 2,
+            tier1Age: 1 hours,
+            tier1Tabs: 3,
+            tierDailyLimit: [uint128(1_000_000), uint128(10_000_000), uint128(100_000_000)]
+        });
     }
 }

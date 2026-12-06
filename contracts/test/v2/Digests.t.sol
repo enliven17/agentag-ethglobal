@@ -34,6 +34,18 @@ contract DigestsTest is Test {
         assertEq(Digests.PAY, keccak256("pay"));
     }
 
+    function test_newActionsAndTabId() public pure {
+        assertEq(Digests.UNBOND, keccak256("unbond"));
+        assertEq(Digests.WITHDRAW_BOND, keccak256("withdraw-bond"));
+        assertEq(Digests.APPEAL, keccak256("appeal"));
+        assertEq(Digests.RESOLVE, keccak256("resolve"));
+        assertEq(Digests.APPROVE_ATTESTER, keccak256("approve-attester"));
+        assertEq(Digests.ATTEST, keccak256("attest"));
+        assertEq(Digests.OPEN_TAB, keccak256("open-tab"));
+        assertEq(Digests.VOUCHER, keccak256("voucher"));
+        assertEq(Digests.tabId(bytes32(uint256(9)), 42), keccak256(abi.encode(bytes32(uint256(9)), uint256(42))));
+    }
+
     function test_domainSeparation() public pure {
         bytes32 signer = keccak256("key");
         bytes32 d = Digests.digest(1, address(1), Digests.PAY, signer, 0, "");

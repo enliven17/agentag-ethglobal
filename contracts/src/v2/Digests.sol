@@ -13,6 +13,19 @@ library Digests {
     bytes32 internal constant WITHDRAW_AGENT = keccak256("withdraw-agent");
     bytes32 internal constant PAY = keccak256("pay");
 
+    bytes32 internal constant UNBOND = keccak256("unbond");
+    bytes32 internal constant WITHDRAW_BOND = keccak256("withdraw-bond");
+    bytes32 internal constant APPEAL = keccak256("appeal");
+    bytes32 internal constant RESOLVE = keccak256("resolve");
+    bytes32 internal constant APPROVE_ATTESTER = keccak256("approve-attester");
+    bytes32 internal constant ATTEST = keccak256("attest");
+    bytes32 internal constant OPEN_TAB = keccak256("open-tab");
+    bytes32 internal constant VOUCHER = keccak256("voucher");
+
+    function tabId(bytes32 agentId, uint256 tabNonce) internal pure returns (bytes32) {
+        return keccak256(abi.encode(agentId, tabNonce));
+    }
+
     function digest(uint256 chainId, address target, bytes32 action, bytes32 signer, uint256 nonce, bytes memory fields)
         internal
         pure
