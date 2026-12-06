@@ -19,8 +19,10 @@
   <img alt="ENSv2" src="https://img.shields.io/badge/ENSv2-Sepolia-1b2d6b?style=flat-square&labelColor=05081a" />
   <img alt="Hedera" src="https://img.shields.io/badge/Hedera-HCS%20%2B%20x402-1b2d6b?style=flat-square&labelColor=05081a" />
   <img alt="ML-DSA-65" src="https://img.shields.io/badge/ML--DSA--65-FIPS%20204-1b2d6b?style=flat-square&labelColor=05081a" />
+  <img alt="ML-DSA-87 v2" src="https://img.shields.io/badge/v2-ML--DSA--87%20on--chain-1b2d6b?style=flat-square&labelColor=05081a" />
   <img alt="Passkeys" src="https://img.shields.io/badge/Passkeys-WebAuthn%20P--256-1b2d6b?style=flat-square&labelColor=05081a" />
   <img alt="E2E" src="https://img.shields.io/badge/e2e-11%2F11%20live-aebbe0?style=flat-square&labelColor=05081a" />
+  <img alt="Soak" src="https://img.shields.io/badge/soak-20%20scenarios-aebbe0?style=flat-square&labelColor=05081a" />
 </p>
 
 <p align="center">
@@ -143,6 +145,7 @@ On December 2, 2026 the NSA told operators and vendors to speed up their move to
 - **ENS holds a commitment, not the key.** `agent-pq-key` stores `ml-dsa-65:<sha3-256 of the key>`. The 1,952 byte key travels with each request.
 - **Crypto agile.** The algorithm name is part of the record, so a later scheme replaces it without touching the contract or resolver.
 - **Hybrid, not either.** Breaking secp256k1 alone, or ML-DSA alone, does not get an attacker paid.
+- **v2 goes further.** In the v2 contracts, nothing classical authorises value: owner bonds, mandates, payments and bans are all signed with ML-DSA-87 and verified on-chain. See the v2 section above.
 
 ## See it
 
@@ -172,6 +175,7 @@ pnpm onchain     # HCS topic, agent wallet, AgentMandate, ENSv2 names, mandate, 
 pnpm merchant    # x402 merchant on :4021 behind the identity guard (MERCHANT_URL=http://localhost:4021 for a local run)
 pnpm agent       # the agent pays once, signed with both keys
 pnpm dev         # the site on :3000
+pnpm --filter setup v2:demo   # v2 on Base Sepolia: ML-DSA-87 verifier, OwnerRegistry, MandateVault, one full story
 ```
 
 Every setup step writes to `.env` and skips what is already done, so reruns are safe. `pnpm onchain` also creates the second merchant account, writes `TRUSTED_REPORTERS`, and reissues the mandate when `MERCHANT_URL` or `MANDATE_SCOPE` changes the allowed hosts.
@@ -187,8 +191,9 @@ The merchant deploys to Vercel as its own project with Root Directory `apps/merc
 ## Tests
 
 ```bash
-pnpm test        # unit tests in core and setup, plus forge tests for AgentMandate
+pnpm test        # core, guard and setup unit tests, plus forge tests (AgentMandate and the v2 contracts)
 pnpm e2e         # the live stack: Sepolia, Hedera, merchant and site
+pnpm soak        # 20 live scenarios: payments, every refusal path, reports, bans and the site
 ```
 
 The end to end suite runs against real networks and covers:
@@ -259,9 +264,10 @@ apps/web        Next.js site: home, agent check, owner console, docs, verify API
 apps/merchant   x402 merchant with the identity guard, deployed to Vercel
 apps/agent      paying agent, hybrid signatures
 apps/setup      keys, on-chain bring up, end to end tests
-packages/core   verifyAgent, ML-DSA helpers, HCS reputation, owner trust tiers, ENSIP helpers
+packages/core   verifyAgent, ML-DSA helpers, HCS reputation, owner trust tiers, ENSIP helpers, v2 keys and digests
 packages/guard  @agentag/guard: the check as one Express middleware
-contracts       AgentMandate (Foundry)
+contracts       AgentMandate, and v2: MLDSAVerifier, OwnerRegistry, MandateVault (Foundry)
+docs/decisions  architecture decisions, starting with the ML-DSA verifier and chain
 brand           logo, icons, banners, all generated from code
 ```
 

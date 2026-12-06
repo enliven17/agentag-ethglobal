@@ -15,6 +15,8 @@ const GROUPS: DocGroup[] = [
       { id: 'mandates', title: 'Mandates' },
       { id: 'signatures', title: 'Post-quantum signatures' },
       { id: 'record', title: 'Owner record' },
+      { id: 'trust', title: 'New owners earn trust' },
+      { id: 'v2', title: 'v2: bonds and an enforced mandate' },
     ],
   },
   { group: 'Integrate', items: [{ id: 'merchant', title: 'Merchant guard' }, { id: 'api', title: 'Verify API' }] },
@@ -236,17 +238,50 @@ pnpm dev         # this site on :3000
               />
             </Section>
 
+            <Section id="trust" title="New owners earn trust">
+              <p>
+                A banned owner can make a new passkey, but it comes with no history. With the trust policy on, a new owner gets a starter allowance of 0.01 HBAR a day across all of its agents. It becomes established after three clean payments from trusted merchants and a day of history. The merchant reserves a new owner&apos;s allowance atomically before the paywall, so parallel requests can&apos;t overspend it.
+              </p>
+              <Table
+                head={['Tier', 'What it may do']}
+                rows={[
+                  ['New', '0.01 HBAR a day, counted across every agent the owner runs'],
+                  ['Established', 'Three clean payments and a day of history: the mandate alone decides'],
+                  ['Banned', 'Refused everywhere, every wallet'],
+                ]}
+              />
+            </Section>
+
+            <Section id="v2" title="v2: bonds and an enforced mandate">
+              <p>
+                v2 closes two gaps. Owners now cost a bond to create. And the mandate is enforced by the vault that holds the agent&apos;s funds, not only by the merchants that check it. Every authorising signature is ML-DSA-87 (FIPS 204, CNSA 2.0), verified on-chain. It runs on Base Sepolia, because Sepolia L1 now prices contract code too high for the 14.6 KB verifier.
+              </p>
+              <Table
+                head={['Contract', 'Does']}
+                rows={[
+                  ['OwnerRegistry', 'Owners post a bond. Approved, bonded merchants report. Two reports ban the owner and slash the bond to the reporters'],
+                  ['MandateVault', 'Holds the agent’s funds. pay() refuses on-chain: revoked, expired, owner banned, merchant not allowed, over the cap, replayed'],
+                  ['MLDSAVerifier', 'ML-DSA-87 over skalenetwork/mldsa-solidity: 5.4M gas a verify, keys registered in three transactions'],
+                ]}
+              />
+              <p>
+                Run it yourself with <M>pnpm --filter setup v2:demo</M>. The latest run is in <M>docs/v2-demo-run.json</M>, and every transaction is on Basescan.
+              </p>
+            </Section>
+
             <Section id="merchant" title="Merchant guard">
-              <p>The guard runs before the x402 paywall. It verifies the agent, both signatures and the owner record, then checks that the Hedera account paying holds the same key as the ENS address.</p>
+              <p>
+                <M>@agentag/guard</M> puts the whole check in front of an x402 paywall as one Express middleware. It verifies the agent, both signatures, the owner record and, if you turn it on, the owner&apos;s trust tier. In an <M>onAfterVerify</M> hook, <M>payerIsAgent()</M> checks that the Hedera account paying holds the same key as the ENS address. Our own merchant runs on it.
+              </p>
               <Code>{`
-import { agentMessage, pqVerify, verifyAgent } from '@agentag/core'
+import { agentag, payerIsAgent } from '@agentag/guard'
+import { DEFAULT_TRUST_POLICY } from '@agentag/core'
 
-const verdict = await verifyAgent({ name, mandateAddress, topicId, host, amount })
-const message = agentMessage(name, req.method, path, ts)
-const signed = await verifyMessage({ address: verdict.address, message, signature })
-const pqSigned = pqVerify(verdict.pq, pqKey, message, pqSig)
-
-if (!verdict.allowed || !signed || !pqSigned) return res.status(403).json({ verdict })
+app.use('/paid', agentag({
+  mandateAddress, topicId, host: 'shop.example', amount: 100_000n,
+  verifyOptions: { trustPolicy: DEFAULT_TRUST_POLICY },
+}))
+// then the x402 paymentMiddleware; the verdict is in res.locals.agentag
 `}</Code>
               <Table
                 head={['Check', 'Passes when']}
@@ -259,7 +294,10 @@ if (!verdict.allowed || !signed || !pqSigned) return res.status(403).json({ verd
                   ['Scope', 'The merchant host is on the list'],
                   ['Budget', 'This payment fits in what is left of the cap'],
                   ['Post-quantum record', <span key="q">The name publishes <M>agent-pq-key</M></span>],
-                  ['Record', 'Fewer than two distinct reporters'],
+                  ['Record', 'Fewer than two distinct trusted reporters'],
+                  ['Trust (when on)', 'Established owner, or a new owner within its daily starter limit'],
+                  ['ERC-8004 (optional)', 'The registry entry and the ENSIP-25 record point at each other'],
+                  ['ENSIP-28 (optional)', 'The Hedera account it pays from signed its consent on ENS'],
                 ]}
               />
             </Section>
@@ -292,6 +330,10 @@ GET /api/verify?name=shop.melis.eth&host=market.example&amount=100000
                   [<M key="4">agent-context</M>, 'agent', 'What the agent does, in a sentence'],
                   [<M key="5">agent-endpoint[web]</M>, 'agent', 'Where the agent can be reached'],
                   [<M key="6">agent-registration[…][id]</M>, 'agent', 'ENSIP-25 link to an ERC-8004 identity'],
+                  [<M key="7">agent-erc8004-id</M>, 'agent', 'Which ERC-8004 entry to check'],
+                  [<M key="8">payment-preference</M>, 'agent (data)', 'ENSIP-31: ERC-7930 assets it prefers, HBAR on Hedera testnet'],
+                  [<M key="9">accounts[296]</M>, 'agent (data)', 'ENSIP-28: accounts it operates, each with an EIP-712 consent'],
+                  [<M key="10">agent-status</M>, 'agent', 'Written by the agent itself, by a resolver role its owner delegated'],
                 ]}
               />
             </Section>
@@ -305,6 +347,10 @@ GET /api/verify?name=shop.melis.eth&host=market.example&amount=100000
                   ['ETHRegistrar (ENSv2)', 'Sepolia', <M key="c">0xabe76f6c8dfced81aa5a2bb8034202a7136b94ca</M>],
                   ['ERC-8004 IdentityRegistry', 'Sepolia, Hedera', <M key="d">0x8004A818BFB912233c491871b3d84c89A494BD9e</M>],
                   ['HCS topic', 'Hedera testnet', <M key="e">0.0.11746387</M>],
+                  ['shop.agentag.eth resolver', 'Sepolia', <M key="f">0xf0C9EEde7aFE3Edb313b92255fb280Bb10dda6d9</M>],
+                  ['MLDSAVerifier (v2, ML-DSA-87)', 'Base Sepolia', <M key="g">0x4974927d9f01364aa83cdf3efd4c86f490d0acfa</M>],
+                  ['OwnerRegistry (v2)', 'Base Sepolia', <M key="h">0xe2d13a7e205aad9138d848aedce32ee3fb61fe74</M>],
+                  ['MandateVault (v2)', 'Base Sepolia', <M key="i">0xde219690b07a52c543706674970ea35cd538aca2</M>],
                 ]}
               />
             </Section>
