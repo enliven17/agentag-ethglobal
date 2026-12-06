@@ -1,13 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { interop, registrationKey } from './config.ts'
+import { interop, KEYS, registrationKey } from './config.ts'
 import { summarize, parseMessage, trustedReporters, DEFAULT_TRUSTED_REPORTERS, type Entry } from './reputation.ts'
-import { inScope } from './verify.ts'
+import { inScope, verifyAgent } from './verify.ts'
+import { ownerTrust, DEFAULT_TRUST_POLICY } from './trust.ts'
 import { decodeRegistration, registrationFile } from './identity.ts'
 import { consentDomain, consentTypes, decodePaymentPreference, encodePaymentPreference, interopAsset, ownedAccountRecords, readOwnedAccounts } from './ensip.ts'
 import { hashDomain, keccak256, toHex, namehash } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { pqCommit, pqKeys, pqSign, pqVerify } from './pq.ts'
+import { PQ_ALG, pqCommit, pqKeys, pqSign, pqVerify } from './pq.ts'
 
 test('ERC-7930 matches the ENSIP-25 mainnet example', () => {
   assert.equal(interop(1, '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432'), '0x000100000101148004a169fb4a3325136eb29fa0ceb6d2e539a432')
@@ -20,6 +21,139 @@ test('ERC-7930 matches the ENSIP-25 mainnet example', () => {
 
 const e = (over: Partial<Entry>): Entry =>
   ({ v: 1, kind: 'receipt', owner: '0xaa', agent: '0x01', name: 'a.b.eth', host: 'h', amount: '10', reporter: '0.0.1', at: '100', seq: 1, ...over }) as Entry
+
+test('new owners start with the starter daily limit', () => {
+  assert.deepEqual(ownerTrust([], '0xaa', false, 100_000), {
+    tier: 'new', receipts: 0, firstSeen: null, spentToday: 0n,
+    dailyLimit: 1_000_000n, remainingToday: 1_000_000n,
+  })
+})
+
+test('owners become established only after enough receipts and age', () => {
+  const entries = [e({ at: '200' }), e({ at: '100' }), e({ at: '300' })]
+  assert.equal(ownerTrust(entries.slice(0, 2), '0xAA', false, 86_500).tier, 'new')
+  assert.equal(ownerTrust(entries, '0xAA', false, 86_499).tier, 'new')
+  const trust = ownerTrust(entries, '0xAA', false, 86_500)
+  assert.equal(trust.tier, 'established')
+  assert.equal(trust.receipts, 3)
+  assert.equal(trust.firstSeen, 100)
+  assert.equal(trust.dailyLimit, null)
+  assert.equal(trust.remainingToday, null)
+})
+
+test('bans override an established owner history', () => {
+  const entries = [e({}), e({}), e({})]
+  const trust = ownerTrust(entries, '0xaa', true, 100_000)
+  assert.equal(trust.tier, 'banned')
+  assert.equal(trust.receipts, 3)
+  assert.equal(trust.dailyLimit, null)
+  assert.equal(trust.remainingToday, null)
+})
+
+test('trust ignores reports, other owners and untrusted receipts', () => {
+  const entries = [
+    e({ at: '99999', amount: '200000' }),
+    e({ reporter: '0.0.2', amount: '900000' }),
+    e({ reporter: '0.0.2' }),
+    e({ reporter: '0.0.2' }),
+    e({ owner: '0xbb' }),
+    e({ kind: 'report', reason: 'spam' } as Partial<Entry>),
+  ]
+  const trust = ownerTrust(entries, '0xAA', false, 100_000, DEFAULT_TRUST_POLICY, ['0.0.1'])
+  assert.equal(trust.tier, 'new')
+  assert.equal(trust.receipts, 1)
+  assert.equal(trust.firstSeen, 99_999)
+  assert.equal(trust.spentToday, 200_000n)
+  assert.equal(trust.remainingToday, 800_000n)
+  assert.equal(ownerTrust(entries, '0xaa', false, 100_000).receipts, 4)
+  assert.equal(ownerTrust(entries, '0xaa', false, 100_000, DEFAULT_TRUST_POLICY, []).receipts, 0)
+})
+
+test('starter spend counts every agent of the owner in the last day', () => {
+  const entries = [
+    e({ at: '99999', amount: '300000' }),
+    e({ at: '99998', agent: '0x02', amount: '500000' }),
+    e({ at: '13600', amount: '900000' }),
+    e({ at: '13599', amount: '900000' }),
+    e({ at: '99999', owner: '0xbb', amount: '900000' }),
+  ]
+  const policy = { ...DEFAULT_TRUST_POLICY, minReceipts: 10 }
+  const trust = ownerTrust(entries, '0xaa', false, 100_000, policy)
+  assert.equal(trust.spentToday, 800_000n)
+  assert.equal(trust.remainingToday, 200_000n)
+  assert.equal(ownerTrust(entries, '0xaa', false, 100_000, { ...policy, starterDailyTinybars: 700_000n }).remainingToday, 0n)
+})
+
+const verifyOwner = (over: Partial<Parameters<typeof verifyAgent>[0]> = {}) => {
+  const owner = `0x${'aa'.repeat(32)}`
+  const client = {
+    getEnsAddress: async () => `0x${'01'.repeat(20)}`,
+    getEnsText: async ({ key }: { key: string }) => key === KEYS.owner ? owner : key === KEYS.pq ? `${PQ_ALG}:test` : null,
+    getEnsResolver: async () => null,
+    readContract: async ({ functionName }: { functionName: string }) => {
+      if (functionName === 'mandateOf') return { owner, cap: 10_000_000n, expiry: 4_000_000_000n, revoked: false, scope: '' }
+      throw new Error('no resolver records')
+    },
+  }
+  return verifyAgent({ name: 'a.b.eth', mandateAddress: `0x${'02'.repeat(20)}`, topicId: '0.0.1', entries: [], trusted: ['0.0.1'], client: client as never, ...over })
+}
+
+test('new owner can pay up to the starter limit', async () => {
+  for (const amount of [undefined, 100_000n, 1_000_000n]) {
+    const verdict = await verifyOwner({ trustPolicy: DEFAULT_TRUST_POLICY, amount })
+    assert.equal(verdict.trust?.tier, 'new')
+    assert.equal(verdict.checks.find((c) => c.id === 'trust')?.ok, true)
+    assert.equal(verdict.allowed, true)
+  }
+})
+
+test('new owner cannot pay more than its remaining owner-wide limit', async () => {
+  const owner = `0x${'aa'.repeat(32)}`
+  const at = Math.floor(Date.now() / 1000).toString()
+  const verdict = await verifyOwner({
+    trustPolicy: DEFAULT_TRUST_POLICY, amount: 200_001n,
+    entries: [e({ owner, at, amount: '300000' }), e({ owner, at, agent: '0x02', amount: '500000' })],
+  })
+  assert.equal(verdict.trust?.remainingToday, 200_000n)
+  assert.equal(verdict.checks.find((c) => c.id === 'trust')?.ok, false)
+  assert.equal(verdict.checks.find((c) => c.id === 'trust')?.detail, '2 clean payments, 0.002 HBAR left today')
+  assert.equal(verdict.allowed, false)
+})
+
+test('established owners can pay above the starter limit', async () => {
+  const owner = `0x${'aa'.repeat(32)}`
+  const at = (Math.floor(Date.now() / 1000) - 86400).toString()
+  const verdict = await verifyOwner({ trustPolicy: DEFAULT_TRUST_POLICY, amount: 1_000_001n, entries: [e({ owner, at }), e({ owner, at }), e({ owner, at })] })
+  assert.equal(verdict.trust?.tier, 'established')
+  assert.equal(verdict.checks.find((c) => c.id === 'trust')?.ok, true)
+  assert.equal(verdict.allowed, true)
+})
+
+test('banned owners fail the trust check even for a zero payment', async () => {
+  const owner = `0x${'aa'.repeat(32)}`
+  const report = (reporter: string) => e({ owner, kind: 'report', reporter, reason: 'spam' } as Partial<Entry>)
+  const verdict = await verifyOwner({ trustPolicy: DEFAULT_TRUST_POLICY, amount: 0n, trusted: ['0.0.1', '0.0.2'], entries: [report('0.0.1'), report('0.0.2')] })
+  assert.equal(verdict.trust?.tier, 'banned')
+  assert.equal(verdict.checks.find((c) => c.id === 'trust')?.ok, false)
+  assert.equal(verdict.allowed, false)
+})
+
+test('trust enforcement is opt-in while trust is always returned', async () => {
+  const omitted = await verifyOwner({ amount: 1_000_001n })
+  const disabled = await verifyOwner({ trustPolicy: null, amount: 1_000_001n })
+  assert.equal(omitted.trust?.tier, 'new')
+  assert.equal(omitted.checks.some((c) => c.id === 'trust'), false)
+  assert.equal(omitted.allowed, true)
+  assert.deepEqual(disabled.checks, omitted.checks)
+  assert.equal(disabled.allowed, omitted.allowed)
+})
+
+test('trust is null and the required trust check fails without an owner', async () => {
+  const verdict = await verifyOwner({ trustPolicy: DEFAULT_TRUST_POLICY, client: { getEnsAddress: async () => null, getEnsText: async () => null, readContract: async () => { throw new Error('no records') } } as never })
+  assert.equal(verdict.trust, null)
+  assert.equal(verdict.checks.find((c) => c.id === 'trust')?.ok, false)
+  assert.equal(verdict.allowed, false)
+})
 
 test('spend counts only this agent since the mandate', () => {
   const r = summarize([e({}), e({ at: '50' }), e({ agent: '0x02' }), e({ owner: '0xbb' })], '0xAA', '0x01', 60)
