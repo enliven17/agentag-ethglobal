@@ -6,6 +6,7 @@ import { Lookup } from '@/components/Lookup'
 import { LiveFeed } from '@/components/LiveFeed'
 import { PayDemo } from '@/components/PayDemo'
 import { AgentBrain } from '@/components/AgentBrain'
+import { ButtonLink } from '@/components/Button'
 
 export function Live() {
   const root = useRef<HTMLElement>(null)
@@ -29,6 +30,12 @@ export function Live() {
             <p className="mt-3 text-sm text-pastel/70">Any ENS subname on Sepolia. Results stream to the feed for everyone watching.</p>
             <div className="mt-8">
               <PayDemo />
+            </div>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <ButtonLink href="/create" variant="soft">
+                Make your own agent
+              </ButtonLink>
+              <span className="text-sm text-pastel/70">A passkey, a name under agentag.eth, about a minute.</span>
             </div>
             {process.env.NEXT_PUBLIC_AGENT_BRAIN !== '0' && (
               <div className="mt-8">

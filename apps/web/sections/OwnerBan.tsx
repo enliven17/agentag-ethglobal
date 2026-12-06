@@ -3,6 +3,7 @@
 import { useRef } from 'react'
 import { gsap, reducedMotion, useGSAP } from '@/lib/motion'
 import { PixelMark } from '@/components/PixelMark'
+import { ButtonLink } from '@/components/Button'
 
 // One owner, three agents. Reports land on the owner's record; at two reporters every agent is refused,
 // and a wallet spun up afterwards is refused the moment it appears.
@@ -48,6 +49,9 @@ export function OwnerBan() {
         <p className="mt-6 max-w-md text-lg leading-relaxed text-ink-2">
           Merchants write receipts and reports to a public Hedera topic, keyed by the owner&apos;s passkey id. Two independent reporters and every agent that owner runs is refused, everywhere. A fresh wallet points to the same owner, so it starts banned.
         </p>
+        <ButtonLink href="/lab" className="mt-8">
+          Run it live
+        </ButtonLink>
       </div>
 
       <div data-ban-board className="px overflow-hidden bg-plate text-white">

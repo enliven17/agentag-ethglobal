@@ -7,10 +7,13 @@ import clsx from 'clsx'
 import { gsap, ScrollTrigger, useGSAP } from '@/lib/motion'
 import { Wordmark } from './Wordmark'
 
-const LINKS = [
+// wide: only from the sm breakpoint up, so the bar fits a phone
+const LINKS: { href: string; label: string; wide?: boolean }[] = [
   { href: '/agent', label: 'Check' },
-  { href: '/console', label: 'Console' },
-  { href: '/docs', label: 'Docs' },
+  { href: '/create', label: 'Create' },
+  { href: '/lab', label: 'Lab' },
+  { href: '/console', label: 'Console', wide: true },
+  { href: '/docs', label: 'Docs', wide: true },
 ]
 
 // Hides on the way down, returns on the way up
@@ -32,7 +35,7 @@ export function Nav() {
             <Link
               key={l.href}
               href={l.href}
-              className={clsx('hud px px-sm px-3.5 py-2.5 transition-colors duration-300', path.startsWith(l.href) ? 'bg-white text-navy' : 'text-pastel hover:bg-white/10 hover:text-white')}
+              className={clsx('hud px px-sm px-3.5 py-2.5 transition-colors duration-300', l.wide && 'hidden sm:inline-block', path.startsWith(l.href) ? 'bg-white text-navy' : 'text-pastel hover:bg-white/10 hover:text-white')}
             >
               {l.label}
             </Link>
