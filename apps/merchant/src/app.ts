@@ -5,6 +5,7 @@ import { ExactHederaScheme } from '@x402/hedera/exact/server'
 import { verifyMessage, type Address } from 'viem'
 import { agentMessage, hederaEvmAddress, pqVerify, toJSON, verifyAgent, type Verdict } from '@agentag/core'
 import { payOnce, type AgentKeys } from 'agent/pay'
+import { MODEL, runAgent } from './brain.ts'
 import { submit } from './hcs.ts'
 
 const env = (k: string) => {
@@ -107,6 +108,7 @@ app.get('/', (_req, res) =>
     endpoints: {
       'GET /signal': `paid, ${PRICE} tinybars over x402, needs x-agent-name, x-agent-ts, x-agent-sig, x-agent-pq-key, x-agent-pq-sig`,
       'POST /demo/pay': 'runs the demo agent once against /signal and returns the verdict and payment',
+      'POST /agent/run': 'body {task}: the demo agent, an LLM, checks its own mandate, then decides whether to pay',
       'GET /health': 'liveness',
     },
     payTo: PAY_TO,
@@ -169,36 +171,64 @@ let demoWindow = { start: Date.now(), count: 0 }
 const DEMO_PER_IP_MS = 20_000
 const DEMO_PER_HOUR = 120
 
-app.post('/demo/pay', async (req, res) => {
-  const ip = req.ip ?? 'unknown'
+function demoLimit(ip: string): string | null {
   const now = Date.now()
-  if (now - (demoHits.get(ip) ?? 0) < DEMO_PER_IP_MS) {
-    res.status(429).json({ error: 'one demo payment every 20 seconds per visitor' })
-    return
-  }
+  if (now - (demoHits.get(ip) ?? 0) < DEMO_PER_IP_MS) return 'one demo run every 20 seconds per visitor'
   if (now - demoWindow.start > 3_600_000) demoWindow = { start: now, count: 0 }
-  if (demoWindow.count >= DEMO_PER_HOUR) {
-    res.status(429).json({ error: 'demo budget for this hour is spent, try later' })
-    return
-  }
-  const keys = {
-    name: process.env.AGENT_ENS_NAME,
-    privateKey: process.env.AGENT_PRIVATE_KEY as `0x${string}` | undefined,
-    hederaId: process.env.AGENT_HEDERA_ID,
-    pqSeed: process.env.AGENT_PQ_SEED,
-  }
-  if (!keys.name || !keys.privateKey || !keys.hederaId || !keys.pqSeed) {
+  if (demoWindow.count >= DEMO_PER_HOUR) return 'demo budget for this hour is spent, try later'
+  demoHits.set(ip, now)
+  demoWindow.count++
+  return null
+}
+
+function demoKeys(): AgentKeys | null {
+  const k = { name: process.env.AGENT_ENS_NAME, privateKey: process.env.AGENT_PRIVATE_KEY as `0x${string}` | undefined, hederaId: process.env.AGENT_HEDERA_ID, pqSeed: process.env.AGENT_PQ_SEED }
+  return k.name && k.privateKey && k.hederaId && k.pqSeed ? (k as AgentKeys) : null
+}
+
+app.post('/demo/pay', async (req, res) => {
+  const keys = demoKeys()
+  if (!keys) {
     res.status(503).json({ error: 'demo agent is not configured' })
     return
   }
-  demoHits.set(ip, now)
-  demoWindow.count++
+  const limited = demoLimit(req.ip ?? 'unknown')
+  if (limited) {
+    res.status(429).json({ error: limited })
+    return
+  }
   try {
-    const result = await payOnce(keys as AgentKeys, new URL('/signal', BASE))
+    const result = await payOnce(keys, new URL('/signal', BASE))
     res.status(result.status === 200 ? 200 : 502).type('json').send(toJSON({ agent: keys.name, ...result }))
   } catch (err) {
     console.error('demo payment failed', err)
     res.status(502).json({ error: 'demo payment failed', detail: (err as Error).message.slice(0, 300) })
+  }
+})
+
+// The demo agent with an LLM in the loop: it reads its own mandate, decides, and pays or declines
+app.post('/agent/run', async (req, res) => {
+  const keys = demoKeys()
+  if (!keys) {
+    res.status(503).json({ error: 'demo agent is not configured' })
+    return
+  }
+  const task = typeof req.body?.task === 'string' ? req.body.task.trim().slice(0, 400) : ''
+  if (!task) {
+    res.status(400).json({ error: 'task (string, up to 400 chars) required' })
+    return
+  }
+  const limited = demoLimit(req.ip ?? 'unknown')
+  if (limited) {
+    res.status(429).json({ error: limited })
+    return
+  }
+  try {
+    const out = await runAgent({ task, keys, merchant: BASE, mandate: MANDATE, topic: TOPIC, rpcUrl: process.env.SEPOLIA_RPC_URL })
+    res.type('json').send(toJSON({ agent: keys.name, task, ...out }))
+  } catch (err) {
+    console.error('agent run failed', err)
+    res.status(502).json({ error: 'agent run failed', model: MODEL, detail: (err as Error).message.slice(0, 300) })
   }
 })
 
