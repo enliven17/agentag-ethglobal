@@ -3,7 +3,7 @@ import { paymentMiddleware } from '@x402/express'
 import { x402ResourceServer, HTTPFacilitatorClient } from '@x402/core/server'
 import { ExactHederaScheme } from '@x402/hedera/exact/server'
 import { verifyMessage, type Address } from 'viem'
-import { agentMessage, hederaEvmAddress, pqVerify, toJSON, verifyAgent, type Verdict } from '@agentag/core'
+import { agentMessage, DEFAULT_TRUST_POLICY, hederaEvmAddress, pqVerify, toJSON, verifyAgent, type Verdict } from '@agentag/core'
 import { payOnce, type AgentKeys } from 'agent/pay'
 import { MODEL, runAgent } from './brain.ts'
 import { sql, takeQuota } from './db.ts'
@@ -44,7 +44,7 @@ const guard: RequestHandler = async (req, res, next) => {
     return
   }
   try {
-    const verdict = await verifyAgent({ name, mandateAddress: MANDATE, topicId: TOPIC, host: HOST, amount: PRICE, rpcUrl: process.env.SEPOLIA_RPC_URL })
+    const verdict = await verifyAgent({ name, mandateAddress: MANDATE, topicId: TOPIC, host: HOST, amount: PRICE, rpcUrl: process.env.SEPOLIA_RPC_URL, trustPolicy: process.env.TRUST_POLICY === 'on' ? DEFAULT_TRUST_POLICY : null })
     const message = agentMessage(name, req.method, req.originalUrl.split('?')[0], ts)
     const signed = !!verdict.address && (await verifyMessage({ address: verdict.address, message, signature: sig }).catch(() => false))
     const b = (h: string) => Buffer.from(req.header(h) ?? '', 'base64')
@@ -120,6 +120,7 @@ app.get('/', (_req, res) =>
     payTo: PAY_TO,
     topic: TOPIC,
     mandate: MANDATE,
+    trustPolicy: process.env.TRUST_POLICY === 'on' ? 'on' : 'off',
     docs: 'https://agentag-eth.vercel.app/docs',
   }),
 )

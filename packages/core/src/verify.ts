@@ -1,4 +1,4 @@
-import { createPublicClient, http, type Address, type PublicClient } from 'viem'
+import { createPublicClient, formatUnits, http, type Address, type PublicClient } from 'viem'
 import { normalize } from 'viem/ens'
 import { chain, KEYS, UNIVERSAL_RESOLVER } from './config.ts'
 import { mandateAbi } from './mandate.ts'
@@ -6,6 +6,7 @@ import { PQ_ALG } from './pq.ts'
 import { checkIdentity, type Identity } from './identity.ts'
 import { HEDERA_TESTNET, assetLabel, decodePaymentPreference, delegatedTextKeys, readData, readOwnedAccounts, resolverOf, type Asset, type OwnedAccount } from './ensip.ts'
 import { readTopic, summarize, trustedReporters, type Entry, type Reputation } from './reputation.ts'
+import { ownerTrust, type Trust, type TrustPolicy } from './trust.ts'
 
 // optional checks are shown but do not decide whether the agent is allowed
 export type Check = { id: string; ok: boolean; label: string; detail?: string; optional?: boolean }
@@ -21,6 +22,7 @@ export type Verdict = {
   owner: string | null
   mandate: { cap: bigint; expiry: number; revoked: boolean; scope: string[] } | null
   reputation: Reputation | null
+  trust: Trust | null
   identity: Identity | null
   payments: (Asset & { label: string })[] | null // ENSIP-31: how this agent prefers to be paid
   accounts: OwnedAccount[] // ENSIP-28: accounts the agent operates, each with signed consent
@@ -39,6 +41,7 @@ export type VerifyInput = {
   rpcUrl?: string
   entries?: Entry[] // pass a cached topic read to skip the mirror node
   trusted?: string[] // merchant accounts whose receipts and reports count; defaults to trustedReporters()
+  trustPolicy?: TrustPolicy | null
 }
 
 const ZERO = `0x${'0'.repeat(64)}`
@@ -90,9 +93,11 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
     : null
 
   const entries = owner ? (input.entries ?? (await readTopic(input.topicId))) : []
-  const reputation = owner && address ? summarize(entries, owner, address, 0, input.trusted ?? trustedReporters(globalThis.process?.env?.TRUSTED_REPORTERS)) : null
+  const trusted = input.trusted ?? trustedReporters(globalThis.process?.env?.TRUSTED_REPORTERS)
+  const reputation = owner && address ? summarize(entries, owner, address, 0, trusted) : null
 
   const now = Math.floor(Date.now() / 1000)
+  const trust = owner ? ownerTrust(entries, owner, reputation?.banned ?? false, now, input.trustPolicy ?? undefined, trusted) : null
   const remaining = mandate && reputation ? mandate.cap - reputation.spent : 0n
   const checks: Check[] = [
     { id: 'name', ok: !!address, label: 'Name resolves to an agent wallet', detail: address ?? undefined },
@@ -113,7 +118,16 @@ export async function verifyAgent(input: VerifyInput): Promise<Verdict> {
     },
   ]
 
-  return { name, parent, address, context, status, endpoint, pq, owner, mandate, reputation, identity, payments, accounts, delegation, checks, allowed: checks.every((c) => c.ok || c.optional) }
+  if (input.trustPolicy) {
+    checks.push({
+      id: 'trust',
+      ok: trust?.tier === 'established' || (trust?.tier === 'new' && (input.amount ?? 0n) <= (trust.remainingToday ?? 0n)),
+      label: trust?.tier === 'established' ? 'Established owner' : trust?.tier === 'new' ? 'New owner within its starter limit' : trust?.tier === 'banned' ? 'Banned owner' : 'No owner record',
+      detail: trust ? `${trust.receipts} clean payments${trust.remainingToday === null ? '' : `, ${formatUnits(trust.remainingToday, 8)} HBAR left today`}` : undefined,
+    })
+  }
+
+  return { name, parent, address, context, status, endpoint, pq, owner, mandate, reputation, trust, identity, payments, accounts, delegation, checks, allowed: checks.every((c) => c.ok || c.optional) }
 }
 
 // What an agent signs with its wallet key on every request, so a name cannot be borrowed

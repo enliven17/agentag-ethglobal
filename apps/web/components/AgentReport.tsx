@@ -21,6 +21,7 @@ type Verdict = {
   owner: string | null
   mandate: { cap: string; expiry: number; revoked: boolean; scope: string[] } | null
   reputation: { receipts: number; spent: string; reporters: number; banned: boolean; history: Entry[] } | null
+  trust?: { tier: 'new' | 'established' | 'banned'; receipts: number; firstSeen: number | null; spentToday: string; dailyLimit: string | null; remainingToday: string | null } | null
   payments?: { chainId: number; token: string | null; label: string }[] | null
   accounts?: { chainId: number; account: string; valid: boolean; detail: string }[] | null
   delegation?: { resolver: string; keys: string[] } | null
@@ -235,6 +236,8 @@ function Report({ verdict: v, topic, mandate }: Result) {
                 <Stat label="Payments" value={v.reputation.receipts} />
                 <Stat label="Reporters" value={v.reputation.reporters} bad={v.reputation.reporters > 0} />
               </div>
+              {v.trust?.tier === 'established' && <p className="mt-3 text-sm text-ink-2">Established owner</p>}
+              {v.trust?.tier === 'new' && <p className="mt-3 text-sm text-ink-2">New owner · starter limit {hbar(v.trust.dailyLimit ?? '0')} a day, {hbar(v.trust.remainingToday ?? '0')} left today</p>}
               <ul className="mt-5 space-y-2" data-lenis-prevent>
                 {v.reputation.history.slice(-8).reverse().map((e) => (
                   <li key={e.seq} className="flex items-start justify-between gap-3 text-sm">

@@ -1,6 +1,7 @@
 export * from './config.ts'
 export * from './mandate.ts'
 export * from './reputation.ts'
+export * from './trust.ts'
 export * from './verify.ts'
 export * from './pq.ts'
 export * from './identity.ts'
