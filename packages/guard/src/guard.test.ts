@@ -16,7 +16,7 @@ function verdict(overrides: Partial<Verdict> = {}): Verdict {
     name, parent: 'owner.eth', address: account.address, context: null, status: null,
     endpoint: null, pq: pqCommit(keys.publicKey), owner: 'owner',
     mandate: { cap: 1_000_000n, expiry: 2_000_000_000, revoked: false, scope: ['shop.example'] },
-    reputation: null, identity: null, payments: null, accounts: [], delegation: null,
+    reputation: null, trust: null, identity: null, payments: null, accounts: [], delegation: null,
     checks: [{ id: 'mandate', ok: true, label: 'Mandate is active' }], allowed: true,
     ...overrides,
   }
@@ -177,4 +177,14 @@ test('payerIsAgent rejects an absent agent address without a lookup', async (t) 
 test('payerIsAgent rejects an account without a mirror alias', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response('{}'))
   assert.equal(await payerIsAgent('0.0.789', verdict()), false)
+})
+
+test('a non-numeric timestamp is refused as stale', async () => {
+  const { agentag } = await import('./index.ts')
+  const res = { statusCode: 200, body: undefined as unknown, status(c: number) { this.statusCode = c; return this }, json(b: unknown) { this.body = b; return this } }
+  const req = { header: (h: string) => ({ 'x-agent-name': 'a.b.eth', 'x-agent-sig': '0x01', 'x-agent-ts': 'NaN' } as Record<string, string>)[h] }
+  let called = false
+  await agentag({ mandateAddress: '0x0000000000000000000000000000000000000001', topicId: '0.0.1', host: 'h', amount: 1n, verify: async () => { called = true; throw new Error('should not verify') } })(req as never, res as never, () => {})
+  assert.equal(res.statusCode, 401)
+  assert.equal(called, false)
 })
