@@ -4,7 +4,7 @@ import type { Address, Hex } from 'viem'
 import { toJSON, verifyAgent, type Verdict } from '@agentag/core'
 import { newSoftKey, signDigest, type SoftKey } from 'setup/passkey'
 import { payOnce } from 'agent/pay'
-import { migrate, sql, takeQuota } from './db.ts'
+import { migrate, retry, sql, takeQuota } from './db.ts'
 import { fundHedera, issueCall, mandateDigest, newAgentWallet, ownerIdOf, provisionAgent, provisionOwner, report, seal, unseal, type AgentWallet } from './provision.ts'
 
 // The ban lab: one click makes a rogue owner with a live agent. It pays, two trusted merchants
@@ -25,12 +25,13 @@ const verify = (name: string) =>
 
 async function load(id: string): Promise<Run | null> {
   await migrate()
-  const [row] = (await sql!`select state from lab_runs where id = ${id}`) as { state: { sealed: string } }[]
+  const [row] = (await retry(() => sql!`select state from lab_runs where id = ${id}`)) as { state: { sealed: string } }[]
   return row ? unseal<Run>(row.state.sealed) : null
 }
 async function save(id: string, ip: string, run: Run) {
-  await sql!`insert into lab_runs (id, ip, state) values (${id}, ${ip}, ${JSON.stringify({ sealed: seal(run) })}::jsonb)
-    on conflict (id) do update set state = excluded.state`
+  const state = JSON.stringify({ sealed: seal(run) })
+  await retry(() => sql!`insert into lab_runs (id, ip, state) values (${id}, ${ip}, ${state}::jsonb)
+    on conflict (id) do update set state = excluded.state`)
 }
 
 async function mandateFor(run: Run, agent: AgentWallet) {

@@ -52,3 +52,15 @@ export async function takeQuota(table: 'demo_runs', ip: string, perIpSeconds: nu
   const [{ mine }] = (await db`select count(*)::int as mine from demo_runs where ip = ${`${table}:${lockId}:${ip}`} and at > now() - ${`${perIpSeconds} seconds`}::interval`) as { mine: number }[]
   return mine ? 'ip' : 'hour'
 }
+
+// a dropped connection to Neon should not lose a step that already ran on chain
+export async function retry<T>(fn: () => Promise<T>, tries = 4): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if (i >= tries - 1) throw e
+      await new Promise((r) => setTimeout(r, 800 * (i + 1)))
+    }
+  }
+}

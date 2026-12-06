@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from 'express'
 import { isHex, type Address, type Hex } from 'viem'
 import { toJSON, verifyAgent, type Verdict } from '@agentag/core'
 import { payOnce } from 'agent/pay'
-import { migrate, sql, takeQuota } from './db.ts'
+import { migrate, retry, sql, takeQuota } from './db.ts'
 import { fundHedera, issueMandate, labelFree, mandateDigest, newAgentWallet, ownerIdOf, PARENT, provisionOwner, revokeDigest, revokeMandate, seal, unseal, type AgentWallet, type Auth } from './provision.ts'
 
 // "Make your own agent": a visitor's passkey becomes the owner of <label>.agentag.eth and of an
@@ -28,10 +28,13 @@ function parseAuth(a: any): Auth | null {
 
 async function load(name: string): Promise<Made | null> {
   await migrate()
-  const [row] = (await sql!`select state from made_agents where name = ${name}`) as { state: { sealed: string } }[]
+  const [row] = (await retry(() => sql!`select state from made_agents where name = ${name}`)) as { state: { sealed: string } }[]
   return row ? unseal<Made>(row.state.sealed) : null
 }
-const save = (name: string, m: Made) => sql!`update made_agents set state = ${JSON.stringify({ sealed: seal(m) })}::jsonb where name = ${name}`
+const save = (name: string, m: Made) => {
+  const state = JSON.stringify({ sealed: seal(m) })
+  return retry(() => sql!`update made_agents set state = ${state}::jsonb where name = ${name}`)
+}
 
 export const create = Router()
 
