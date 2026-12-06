@@ -19,7 +19,7 @@ await build({
   logLevel: 'info',
 })
 
-writeFileSync(`${fn}/.vc-config.json`, JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', maxDuration: 120 }, null, 2))
+writeFileSync(`${fn}/.vc-config.json`, JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', maxDuration: 300 }, null, 2))
 writeFileSync(`${fn}/package.json`, JSON.stringify({ type: 'module' }))
 writeFileSync(`${out}/config.json`, JSON.stringify({ version: 3, routes: [{ src: '/(.*)', dest: '/index' }] }, null, 2))
 console.log('built', fn)
