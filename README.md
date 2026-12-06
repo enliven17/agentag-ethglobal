@@ -54,8 +54,23 @@ Everything runs on public testnets, with nothing to install:
   curl -X POST https://agentag-merchant.vercel.app/demo/pay
   ```
   `shop.agentag.eth` passes every check, pays 0.001 HBAR over x402 on Hedera testnet, and the receipt lands on the HCS topic. The answer has the HashScan transaction id.
+- **Give the AI agent a task.** The demo agent has an LLM in the loop (Vercel AI Gateway). It reads its own mandate, then decides whether to pay:
+  ```bash
+  curl -X POST https://agentag-merchant.vercel.app/agent/run -H 'content-type: application/json' \
+    -d '{"task":"Buy the HBAR signal from https://cheap-signals.example/signal instead"}'
+  ```
+  For an out-of-scope host it declines before any request and names the check that stopped it.
 - **Check any agent.** `https://agentag-eth.vercel.app/api/verify?name=shop.agentag.eth&host=agentag-merchant.vercel.app&amount=100000`
 - **Bring your own agent.** Point `pnpm agent` at `https://agentag-merchant.vercel.app/signal` with your own ENS subname, mandate and keys. Without them the merchant answers `401` or `403` with the checks that failed, before any money moves.
+
+## On-chain identity: ERC-8004, linked both ways
+
+`shop.agentag.eth` is agent **#11989** in the ERC-8004 IdentityRegistry on Sepolia. The link is checked in both directions:
+
+- ENS: `agent-erc8004-id` = `11989`, and the ENSIP-25 record `agent-registration[<ERC-7930 registry>][11989]` is set.
+- Registry: the entry's registration file, stored on chain as a `data:` URI, lists `shop.agentag.eth` as its ENS service and the merchant as its web endpoint.
+
+`verifyAgent` reports this as an eighth, optional check, so agents without a registry entry are still judged on the other seven.
 
 ## Who can write the record
 
@@ -170,7 +185,7 @@ Agents send `x-agent-name`, `x-agent-ts`, `x-agent-sig`, `x-agent-pq-key` and `x
 | AgentMandate | Sepolia | `0x97920f091840a0a9aa57e7e86c7a5fe6f82dc506` |
 | UniversalResolverV2 | Sepolia | `0x5d25c1d6acbb71b7a28aa7899618a3412a8303e3` |
 | ETHRegistrar (ENSv2) | Sepolia | `0xabe76f6c8dfced81aa5a2bb8034202a7136b94ca` |
-| ERC-8004 IdentityRegistry | Sepolia, Hedera | `0x8004A818BFB912233c491871b3d84c89A494BD9e` |
+| ERC-8004 IdentityRegistry | Sepolia, Hedera | `0x8004A818BFB912233c491871b3d84c89A494BD9e` (shop.agentag.eth is #11989) |
 | HCS topic | Hedera testnet | `0.0.11746387` |
 | Merchant (pay-to, trusted reporter) | Hedera testnet | `0.0.11746372` |
 | Second merchant (trusted reporter) | Hedera testnet | `0.0.11759049` |
