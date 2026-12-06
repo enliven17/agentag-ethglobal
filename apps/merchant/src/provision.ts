@@ -40,7 +40,11 @@ export async function sendRound(calls: Call[]) {
   for (const call of calls) {
     for (let i = 0; ; i++) {
       try {
-        gas.push(((await pub.estimateContractGas({ ...call, account } as never)) * 13n) / 10n)
+        // estimates from a lagging public RPC can come back short, and an out-of-gas name
+        // registration kills a lab run; Sepolia gas is nearly free, so leave a wide margin
+        const estimate = await pub.estimateContractGas({ ...call, account } as never)
+        const padded = (estimate * 15n) / 10n
+        gas.push(padded > 300_000n ? padded : 300_000n)
         break
       } catch (e) {
         if (i >= 5) throw e
