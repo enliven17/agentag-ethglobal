@@ -75,6 +75,16 @@ Everything runs on public testnets, with nothing to install:
 
 `verifyAgent` reports this as an eighth, optional check, so agents without a registry entry are still judged on the other seven.
 
+## ENS does the agent's paperwork
+
+`shop.agentag.eth` carries more than a name and an address:
+
+- **Payment preference (ENSIP-31).** `payment-preference` says the agent is paid in HBAR on Hedera testnet, as an ERC-7930 chain identifier. Agents made on /create and in the lab declare it too.
+- **Accounts it operates (ENSIP-28).** `accounts[296]` lists the agent's Hedera account, and the proof record holds an EIP-712 consent signed by that account's key. `verifyAgent` checks the signature and reports it as a ninth, optional check.
+- **Records it may edit itself (ENSv2 resolver roles).** The owner gave the agent the right to set `agent-status` and `agent-context` on its own resolver, and nothing else. A role on a resolver covers every name that resolver serves, so the agent has a resolver of its own. Try it: `pnpm --filter agent status "Online"` works, and `pnpm --filter agent status "x" agent-owner` is refused by the resolver.
+
+The agent report page shows all three in an "On ENS" panel.
+
 ## Who can write the record
 
 The HCS topic is public: any Hedera account can submit to it. agentag counts a receipt or a report only when it comes from a trusted merchant account (`TRUSTED_REPORTERS`, by default the two demo merchants `0.0.11746372` and `0.0.11759049`). Two throwaway accounts cannot ban an owner, and a forged receipt cannot use up an agent's spending cap. The soak run checks this against the live topic.
@@ -197,6 +207,7 @@ Agents send `x-agent-name`, `x-agent-ts`, `x-agent-sig`, `x-agent-pq-key` and `x
 | Merchant (pay-to, trusted reporter) | Hedera testnet | `0.0.11746372` |
 | Second merchant (trusted reporter) | Hedera testnet | `0.0.11759049` |
 | x402 merchant | Vercel | https://agentag-merchant.vercel.app |
+| shop.agentag.eth resolver (own, with delegated roles) | Sepolia | `0xf0C9EEde7aFE3Edb313b92255fb280Bb10dda6d9` |
 
 Demo agent: `shop.agentag.eth`.
 
