@@ -54,7 +54,7 @@ Everything runs on public testnets, with nothing to install:
   curl -X POST https://agentag-merchant.vercel.app/demo/pay
   ```
   `shop.agentag.eth` passes every check, pays 0.001 HBAR over x402 on Hedera testnet, and the receipt lands on the HCS topic. The answer has the HashScan transaction id.
-- **Give the AI agent a task.** The demo agent has an LLM in the loop (Vercel AI Gateway). It reads its own mandate, then decides whether to pay:
+- **Give the AI agent a task.** The demo agent has an LLM in the loop (Groq `openai/gpt-oss-120b`, Gemini as fallback). It reads its own mandate, then decides whether to pay:
   ```bash
   curl -X POST https://agentag-merchant.vercel.app/agent/run -H 'content-type: application/json' \
     -d '{"task":"Buy the HBAR signal from https://cheap-signals.example/signal instead"}'

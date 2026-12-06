@@ -30,7 +30,7 @@ export function Live() {
             <div className="mt-8">
               <PayDemo />
             </div>
-            {process.env.NEXT_PUBLIC_AGENT_BRAIN === '1' && (
+            {process.env.NEXT_PUBLIC_AGENT_BRAIN !== '0' && (
               <div className="mt-8">
                 <AgentBrain />
               </div>
