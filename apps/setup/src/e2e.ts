@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { privateKeyToAccount } from 'viem/accounts'
-import { agentMessage, pqCommit, pqKeys, pqSign, verifyAgent, type Check } from '@agentag/core'
+import { agentMessage, pqCommit, pqKeys, pqSign, verifyAgent, type Check, trustedReporters } from '@agentag/core'
 import { readEnv } from './env.ts'
 
 const env = readEnv()
@@ -35,7 +35,7 @@ const call = (headers: Headers) => fetch(`${MERCHANT}/signal`, { headers })
 const failed = async (res: Response) => ((await res.json()).verdict?.checks as Check[]).filter((c) => !c.ok).map((c) => c.id)
 
 test('on chain: the agent passes every identity check, the post-quantum key included', async () => {
-  const v = await verifyAgent({ name: NAME, mandateAddress: env.MANDATE_ADDRESS as `0x${string}`, topicId: env.HCS_TOPIC_ID, rpcUrl: env.SEPOLIA_RPC_URL || undefined })
+  const v = await verifyAgent({ name: NAME, mandateAddress: env.MANDATE_ADDRESS as `0x${string}`, topicId: env.HCS_TOPIC_ID, rpcUrl: env.SEPOLIA_RPC_URL || undefined, trusted: trustedReporters(env.TRUSTED_REPORTERS) })
   assert.deepEqual(v.checks.filter((c) => !c.ok).map((c) => c.id), [])
   assert.equal(v.pq, pqCommit(pq.publicKey), 'ENS holds the commitment to this exact ML-DSA key')
 })

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { AccountCreateTransaction, Client, Hbar, PrivateKey, TopicCreateTransaction } from '@hiero-ledger/sdk'
 import { createPublicClient, createWalletClient, formatEther, http, parseEventLogs, type Hex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { chain, IDENTITY_REGISTRY, identityAbi, KEYS, mandateAbi, MIRROR_NODE, pqCommit, pqKeys, registrationFile, registrationKey, toJSON, verifyAgent } from '@agentag/core'
+import { chain, IDENTITY_REGISTRY, identityAbi, KEYS, mandateAbi, MIRROR_NODE, pqCommit, pqKeys, registrationFile, registrationKey, toJSON, verifyAgent, trustedReporters } from '@agentag/core'
 import { readEnv, setEnv } from './env.ts'
 import { deployRegistry, deployResolver, makeSubname, registerEth, setRecords } from './ens.ts'
 import { decodeSoftKey, encodeSoftKey, newSoftKey, signDigest } from './passkey.ts'
@@ -130,7 +130,7 @@ else {
 }
 
 step('Verify')
-const verdict = await verifyAgent({ name: agentName, mandateAddress: MANDATE, topicId: env.HCS_TOPIC_ID, client: pub as never })
+const verdict = await verifyAgent({ name: agentName, mandateAddress: MANDATE, topicId: env.HCS_TOPIC_ID, client: pub as never, trusted: trustedReporters(env.TRUSTED_REPORTERS) })
 for (const ch of verdict.checks) log(`${ch.ok ? 'ok  ' : 'FAIL'} ${ch.label}`)
 console.log(`\n${verdict.allowed ? 'All set.' : 'Some checks fail, see above.'} Try: pnpm merchant, then pnpm agent ${agentName}\n`)
 if (!verdict.allowed) console.log(toJSON(verdict))

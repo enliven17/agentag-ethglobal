@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { AccountCreateTransaction, Client, Hbar, PrivateKey, TopicMessageSubmitTransaction } from '@hiero-ledger/sdk'
 import { createPublicClient, createWalletClient, http, type Address, type Hex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { agentMessage, chain, KEYS, mandateAbi, pqCommit, pqKeys, pqSign, verifyAgent, type Check, type Verdict } from '@agentag/core'
+import { agentMessage, chain, KEYS, mandateAbi, pqCommit, pqKeys, pqSign, verifyAgent, type Check, type Verdict, trustedReporters } from '@agentag/core'
 import { readEnv } from './env.ts'
 import { deployRegistry, makeSubname, registerEth, setRecords } from './ens.ts'
 import { decodeSoftKey, encodeSoftKey, newSoftKey, signDigest, type SoftKey } from './passkey.ts'
@@ -113,7 +113,7 @@ async function nameAgent(registry: Address, parent: string, label: string, a: Ag
 
 // ---- probes ----
 
-const verify = (name: string) => verifyAgent({ name, mandateAddress: MANDATE, topicId: env.HCS_TOPIC_ID, host: 'localhost', amount: PRICE, rpcUrl: env.SEPOLIA_RPC_URL || undefined })
+const verify = (name: string) => verifyAgent({ name, mandateAddress: MANDATE, topicId: env.HCS_TOPIC_ID, host: 'localhost', amount: PRICE, rpcUrl: env.SEPOLIA_RPC_URL || undefined, trusted: trustedReporters(env.TRUSTED_REPORTERS) })
 
 async function waitFor(name: string, test: (v: Verdict) => boolean, ms = 90_000) {
   const end = Date.now() + ms
