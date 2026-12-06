@@ -114,7 +114,8 @@ export async function registerEth(c: Clients, label: string, subregistry: Addres
 // Creates label under the parent's registry, pointing at our resolver
 export async function makeSubname(c: Clients, parentRegistry: Address, label: string, resolver: Address) {
   const current = await c.pub.readContract({ address: parentRegistry, abi: registryAbi, functionName: 'getResolver', args: [label] })
-  if (current.toLowerCase() === resolver.toLowerCase()) return
+  // already registered, possibly moved to a resolver of its own since: leave it
+  if (current !== zeroAddress) return
   const expiry = BigInt(Math.floor(Date.now() / 1000) + 365 * 86400)
   await send(c, { address: parentRegistry, abi: registryAbi, functionName: 'register', args: [label, c.wallet.account.address, zeroAddress, resolver, ALL_ROLES, expiry] })
 }
