@@ -29,7 +29,8 @@ export type Reputation = {
 }
 
 export function summarize(entries: Entry[], owner: string, agent: string, since = 0, trusted?: readonly string[]): Reputation {
-  const allowed = trusted?.length ? new Set(trusted) : null
+  // omitted: count every entry (unit tests, tools); given, even empty: count only those accounts
+  const allowed = trusted ? new Set(trusted) : null
   const mine = entries.filter((e) => e.owner?.toLowerCase() === owner.toLowerCase() && (!allowed || allowed.has(e.reporter)))
   const receipts = mine.filter((e) => e.kind === 'receipt')
   const reports = mine.filter((e) => e.kind === 'report')

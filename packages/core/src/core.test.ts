@@ -59,6 +59,8 @@ test('only trusted merchants can ban an owner or spend its budget', () => {
   // two throwaway accounts write to the public topic: ignored
   assert.equal(summarize([report('0.0.66'), report('0.0.77')], '0xaa', '0x01', 0, trusted).banned, false)
   assert.equal(summarize([report('0.0.5'), report('0.0.6')], '0xaa', '0x01', 0, trusted).banned, true)
+  // an explicitly empty list trusts nobody
+  assert.equal(summarize([report('0.0.5'), report('0.0.6')], '0xaa', '0x01', 0, []).banned, false)
   // a forged receipt does not eat into the spending cap
   assert.equal(summarize([e({ reporter: '0.0.66', amount: '999' }), e({ reporter: '0.0.5' })], '0xaa', '0x01', 0, trusted).spent, 10n)
 })
