@@ -12,3 +12,4 @@ next-env.d.ts
 
 .vercel
 .soak-state.json
+.DS_Store
