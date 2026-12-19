@@ -24,7 +24,8 @@ export const encodeHeader = (v: unknown) => Buffer.from(JSON.stringify(v)).toStr
 export const decodeHeader = <T>(s: string): T => JSON.parse(Buffer.from(s, 'base64').toString()) as T
 
 export type OpenTab = { tabId: Hex; tabNonce: bigint; amount: bigint; expiry: number; cumulative: bigint }
-export type TabStore = { get(merchantId: Hex): OpenTab | undefined; set(merchantId: Hex, t: OpenTab): void }
+// keyed by agent and merchant: one process may pay for several agents (the lab, create)
+export type TabStore = { get(key: string): OpenTab | undefined; set(key: string, t: OpenTab): void }
 export const memoryTabStore = (): TabStore => {
   const m = new Map<string, OpenTab>()
   return { get: (k) => m.get(k.toLowerCase()), set: (k, t) => void m.set(k.toLowerCase(), t) }
@@ -46,7 +47,8 @@ export function payTab(keys: { secretKey: Uint8Array; keyId: Hex }, req: TabRequ
   const price = BigInt(req.amount)
   const extra = req.extra
   const agentId = keys.keyId
-  let tab = store.get(extra.merchantId)
+  const key = `${agentId}:${extra.merchantId}`
+  let tab = store.get(key)
   let open: TabPayload['open']
   if (!tab || tab.expiry - now <= 60 || tab.cumulative + price > tab.amount) {
     const tabNonce = randomNonce()
@@ -58,7 +60,7 @@ export function payTab(keys: { secretKey: Uint8Array; keyId: Hex }, req: TabRequ
   }
   const cumulative = tab.cumulative + price
   const sig = signDigest(keys.secretKey, voucherDigest(extra, agentId, tab.tabId, cumulative))
-  store.set(extra.merchantId, { ...tab, cumulative })
+  store.set(key, { ...tab, cumulative })
   return { agentId, open, voucher: { tabId: tab.tabId, cumulative: cumulative.toString(), sig } }
 }
 

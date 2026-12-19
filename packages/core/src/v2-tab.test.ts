@@ -60,6 +60,15 @@ test('merchant rejects a forged signature and an expired tab', () => {
   assert.match(check(p, { amount: 250n, expiry: NOW - 1, cumulative: 0n }) ?? '', /expired/)
 })
 
+test('two agents in one process keep separate tabs at the same merchant', () => {
+  const store = memoryTabStore()
+  const a = payTab(agent, req, store, NOW)
+  const b = payTab(other, req, store, NOW)
+  assert.ok(b.open)
+  assert.notEqual(a.voucher.tabId, b.voucher.tabId)
+  assert.equal(b.voucher.cumulative, '100')
+})
+
 test('payment header round-trips', () => {
   const p = payTab(agent, req, memoryTabStore(), NOW)
   assert.deepEqual(decodeHeader(encodeHeader({ x402Version: 2, payload: p })), { x402Version: 2, payload: p })
