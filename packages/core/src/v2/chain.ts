@@ -23,11 +23,15 @@ export function deploymentFromEnv(env: Record<string, string | undefined> = proc
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+// sepolia.base.org is load balanced: a transaction sent to one node was sometimes never
+// propagated, and nodes disagree on the pending nonce. PublicNode has been consistent.
+export const PQ_RPC = 'https://base-sepolia-rpc.publicnode.com'
+
 export type NonceStore = { get(): Promise<number>; set(n: number): Promise<void> }
 
 export function createPqChain(opts: { privateKey: Hex; rpcUrl?: string; lock?: <T>(fn: () => Promise<T>) => Promise<T>; nonces?: NonceStore }) {
   const account = privateKeyToAccount(opts.privateKey)
-  const transport = http(opts.rpcUrl || 'https://sepolia.base.org', { timeout: 60_000, retryCount: 3 })
+  const transport = http(opts.rpcUrl || PQ_RPC, { timeout: 60_000, retryCount: 3 })
   const pub = createPublicClient({ chain: baseSepolia, transport }) as PublicClient
   const wallet = createWalletClient({ chain: baseSepolia, transport, account })
   // without a shared lock (one process), a promise chain keeps nonces in order

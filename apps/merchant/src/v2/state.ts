@@ -2,7 +2,7 @@
 // Everything is read lazily so the v1 merchant still starts when no v2 env is set.
 import { v2 } from '@agentag/core'
 import type { Hex } from 'viem'
-import { migrate, sql, withLock } from '../db.ts'
+import { sql, withLock } from '../db.ts'
 
 export const BASE = process.env.MERCHANT_URL ?? 'http://localhost:4021'
 export const HOST = new URL(BASE).hostname
@@ -21,24 +21,8 @@ export const chain = () =>
     rpcUrl: process.env.PQ_RPC_URL,
     // serverless instances share one relayer, so its nonces are handed out under a Postgres lease
     lock: sql ? (fn) => withLock('relayer-pq', fn, 120_000) : undefined,
-    nonces: sql ? relayerNonces : undefined,
   }))
 
-// the next nonce the relayer will use on Base Sepolia, shared by every serverless instance; only
-// read and written while the 'relayer-pq' lock is held
-let nonceTable: Promise<unknown> | null = null
-const relayerNonces: v2.NonceStore = {
-  async get() {
-    await migrate()
-    nonceTable ??= sql!`create table if not exists relayer_nonces (name text primary key, next bigint not null)`
-    await nonceTable
-    const [row] = (await sql!`select next from relayer_nonces where name = 'relayer-pq'`) as { next: string }[]
-    return row ? Number(row.next) : 0
-  },
-  async set(n) {
-    await sql!`insert into relayer_nonces (name, next) values ('relayer-pq', ${n}) on conflict (name) do update set next = excluded.next`
-  },
-}
 
 const keysCache = new Map<string, ReturnType<typeof v2.pqKeys>>()
 const keysOf = (envKey: string) => {

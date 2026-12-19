@@ -7,6 +7,7 @@ import { normalize } from 'viem/ens'
 import { KEYS, UNIVERSAL_RESOLVER } from '../config.ts'
 import type { Check } from '../verify.ts'
 import { mandateVaultAbi, pqVerifierAbi } from './abi.ts'
+import { PQ_RPC } from './chain.ts'
 import { ALG, parseCommit } from './pq.ts'
 import { readMandate, readOwner, type MandateView, type OwnerView } from './read.ts'
 
@@ -49,7 +50,7 @@ export type VerdictV2 = {
 export async function verifyAgentV2(i: VerifyV2Input): Promise<VerdictV2> {
   const pqChainId = i.pqChainId ?? baseSepolia.id
   const ens = i.ens ?? (createPublicClient({ chain: sepolia, transport: http(i.sepoliaRpcUrl) }) as PublicClient)
-  const pq = i.pq ?? (createPublicClient({ chain: baseSepolia, transport: http(i.pqRpcUrl) }) as PublicClient)
+  const pq = i.pq ?? (createPublicClient({ chain: baseSepolia, transport: http(i.pqRpcUrl || PQ_RPC) }) as PublicClient)
   const name = normalize(i.name)
   const parent = name.split('.').slice(1).join('.')
   const text = (n: string, key: string) => ens.getEnsText({ name: n, key, universalResolverAddress: UNIVERSAL_RESOLVER }).catch(() => null)
