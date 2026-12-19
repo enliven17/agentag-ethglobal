@@ -74,11 +74,12 @@ async function payAs(run: Run) {
 export const lab = Router()
 
 lab.post('/start', async (req, res) => {
-  if (sql) {
-    const q = await takeQuota('demo_runs', ipOf(req), 120, 15, 7410)
-    if (q !== 'ok') return fail(res, 429, q === 'ip' ? 'one v2 lab run every 2 minutes per visitor' : 'the v2 lab budget for this hour is spent, try later')
-  }
   try {
+    if (sql) {
+      // a dropped connection to Neon is retried rather than answered with an error page
+      const q = await retry(() => takeQuota('demo_runs', ipOf(req), 120, 15, 7410))
+      if (q !== 'ok') return fail(res, 429, q === 'ip' ? 'one v2 lab run every 2 minutes per visitor' : 'the v2 lab budget for this hour is spent, try later')
+    }
     const id = `v2${randomBytes(6).toString('hex')}`
     const ownerSeed = randomBytes(32).toString('hex')
     const agentSeed = randomBytes(32).toString('hex')

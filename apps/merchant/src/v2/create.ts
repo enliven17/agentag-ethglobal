@@ -42,7 +42,7 @@ async function save(made: Made, ip: string) {
 }
 async function limited(req: Request, res: Response, lockId: number, perIp: number, perHour: number) {
   if (!sql) return false
-  const q = await takeQuota('demo_runs', ipOf(req), perIp, perHour, lockId)
+  const q = await retry(() => takeQuota('demo_runs', ipOf(req), perIp, perHour, lockId)).catch(() => 'ok' as const)
   if (q === 'ok') return false
   fail(res, 429, q === 'ip' ? `one try every ${perIp} seconds per visitor` : 'the budget for this hour is spent, try later')
   return true

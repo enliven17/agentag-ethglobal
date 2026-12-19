@@ -16,7 +16,7 @@ const GROUPS: DocGroup[] = [
       { id: 'signatures', title: 'Post-quantum signatures' },
       { id: 'record', title: 'Owner record' },
       { id: 'trust', title: 'New owners earn trust' },
-      { id: 'v2', title: 'v2: bonds and an enforced mandate' },
+      { id: 'v2', title: 'v2: bonds, mandates, tabs' },
     ],
   },
   { group: 'Integrate', items: [{ id: 'merchant', title: 'Merchant guard' }, { id: 'api', title: 'Verify API' }] },
@@ -252,20 +252,29 @@ pnpm dev         # this site on :3000
               />
             </Section>
 
-            <Section id="v2" title="v2: bonds and an enforced mandate">
+            <Section id="v2" title="v2: bonds, an enforced mandate, tabs">
               <p>
-                v2 closes two gaps. Owners now cost a bond to create. And the mandate is enforced by the vault that holds the agent&apos;s funds, not only by the merchants that check it. Every authorising signature is ML-DSA-87 (FIPS 204, CNSA 2.0), verified on-chain. It runs on Base Sepolia, because Sepolia L1 now prices contract code too high for the 14.6 KB verifier.
+                v2 runs next to v1 and closes its two gaps. Owners cost a bond to create, and the mandate is enforced by the vault that holds the agent&apos;s money, not only by the merchants that check it. Every authorising signature is ML-DSA-87 (FIPS 204, CNSA 2.0), verified on-chain. It runs on Base Sepolia, because Sepolia L1 now prices contract code too high for the 14.6 KB verifier; ENS names stay on Sepolia. Try it at <a className="text-white underline" href="/v2/lab">/v2/lab</a> and <a className="text-white underline" href="/v2/create">/v2/create</a>.
               </p>
               <Table
-                head={['Contract', 'Does']}
+                head={['Piece', 'What it does']}
                 rows={[
-                  ['OwnerRegistry', 'Owners post a bond. Approved, bonded merchants report. Two reports ban the owner and slash the bond to the reporters'],
-                  ['MandateVault', 'Holds the agent’s funds. pay() refuses on-chain: revoked, expired, owner banned, merchant not allowed, over the cap, replayed'],
-                  ['MLDSAVerifier', 'ML-DSA-87 over skalenetwork/mldsa-solidity: 5.4M gas a verify, keys registered in three transactions'],
+                  ['OwnerRegistry', 'Owners post a bond. Governor-approved, bonded merchants report. Two reports open a two-minute challenge window; an appeal goes to the governor, otherwise anyone finalizes the ban and the bond is slashed to the reporters. Unbonding waits a day'],
+                  ['Trust tiers', 'New owners start at tier 0 with a small daily limit. An hour of history, two merchants and three paid tabs reach tier 1; an attestation or a large bond reaches tier 2. The registry charges every new tab against the limit'],
+                  ['MandateVault', 'Holds the agent’s money. The agent consents to its owner once. A mandate has a cap, an expiry and a merchant allowlist; revoking or reissuing takes effect at once'],
+                  ['Tabs', 'One on-chain open-tab signature locks money for one merchant; each call is paid with an off-chain voucher for the running total. The merchant closes the tab with the last voucher and the rest is refunded'],
+                  ['Owner key from the passkey', 'The browser asks the passkey for its PRF output and derives the ML-DSA-87 owner key with HKDF. It signs the bond, the mandate and the revocation; the secret half never leaves the page'],
                 ]}
               />
+              <Code>{`
+// the agent: GET answers 402 with the terms, POST pays
+const r = await payOnceV2({ name: 'pq.agentag.eth', pqSeed }, new URL('https://agentag-merchant.vercel.app/v2/signal'))
+
+// any merchant: every check the guard runs
+const verdict = await v2.verifyAgentV2({ name, registry, vault, verifier, merchantId, amount })
+`}</Code>
               <p>
-                Run it yourself with <M>pnpm --filter setup v2:demo</M>. The latest run is in <M>docs/v2-demo-run.json</M>, and every transaction is on Basescan.
+                The paid call is a POST: an ML-DSA-87 signature is 4.6 KB and the key 2.6 KB, more than HTTP headers carry. <M>pnpm v2:deploy</M> brings the contracts and the demo agent up; <M>pnpm v2:demo</M> runs the whole story and writes <M>docs/v2-demo-run.json</M>.
               </p>
             </Section>
 
@@ -349,8 +358,8 @@ GET /api/verify?name=shop.melis.eth&host=market.example&amount=100000
                   ['HCS topic', 'Hedera testnet', <M key="e">0.0.11746387</M>],
                   ['shop.agentag.eth resolver', 'Sepolia', <M key="f">0xf0C9EEde7aFE3Edb313b92255fb280Bb10dda6d9</M>],
                   ['MLDSAVerifier (v2, ML-DSA-87)', 'Base Sepolia', <M key="g">0x4974927d9f01364aa83cdf3efd4c86f490d0acfa</M>],
-                  ['OwnerRegistry (v2)', 'Base Sepolia', <M key="h">0xe2d13a7e205aad9138d848aedce32ee3fb61fe74</M>],
-                  ['MandateVault (v2)', 'Base Sepolia', <M key="i">0xde219690b07a52c543706674970ea35cd538aca2</M>],
+                  ['OwnerRegistry (v2)', 'Base Sepolia', <M key="h">0xfd89108dd7dde89ecbb4b85b86a5b869a39f4b5a</M>],
+                  ['MandateVault (v2)', 'Base Sepolia', <M key="i">0x9d9aa785501f2b01d60fba251f50d38261d40105</M>],
                 ]}
               />
             </Section>

@@ -103,27 +103,35 @@ app.use('/paid', agentag({ mandateAddress, topicId, host: 'shop.example', amount
 
 `payerIsAgent()` ties the Hedera payer to the verified agent in an `onAfterVerify` hook. See [packages/guard/README.md](packages/guard/README.md).
 
-## v2: bonded owners and an enforced mandate, all ML-DSA-87
+## v2: bonded owners, an enforced mandate, tabs, all ML-DSA-87
 
-v1 checks identity at the merchant. v2 closes the two gaps that leaves: owners cost nothing to create, and a mandate only binds the merchants that choose to check it. In v2 every authorising signature is **ML-DSA-87** (FIPS 204, CNSA 2.0), verified on-chain with [skalenetwork/mldsa-solidity](https://github.com/skalenetwork/mldsa-solidity). No secp256k1 or P-256 signature moves value, issues a mandate or bans anyone. See [docs/decisions/0001-pq-verifier.md](docs/decisions/0001-pq-verifier.md).
+v1 checks identity at the merchant. v2 closes the two gaps that leaves: owners cost nothing to create, and a mandate only binds the merchants that choose to check it. v2 runs **next to v1** (under `/v2` on the merchant and the site); nothing in v1 changed. Every authorising signature in v2 is **ML-DSA-87** (FIPS 204, CNSA 2.0), verified on-chain with [skalenetwork/mldsa-solidity](https://github.com/skalenetwork/mldsa-solidity). No secp256k1 or P-256 signature moves value, issues a mandate or bans anyone. See [docs/decisions/0001-pq-verifier.md](docs/decisions/0001-pq-verifier.md).
 
-- **OwnerRegistry.** An owner posts a bond to enroll. Governor-approved, bonded merchants report owners. Two distinct reports ban the owner and slash its bond to the reporters.
-- **MandateVault.** Holds the agent's funds. The agent consents to its owner once. Every payment is checked on-chain before money moves: revoked, expiry, owner not banned, merchant allowlist, cap, balance, and then the agent's ML-DSA-87 signature.
+- **OwnerRegistry.** Owners post a bond to enroll and wait a day to unbond. Governor-approved, bonded merchants report owners. Two distinct reports open a two-minute challenge window. If the owner appeals, the governor decides: an upheld report bans the owner and slashes the bond, while an overturned one costs each reporter part of its own bond. With no appeal, anyone can finalize the ban, and the bond is split between the reporters.
+- **Trust tiers, on-chain.** A new owner starts at tier 0 with a small daily limit. An hour of history, two merchants and three paid tabs reach tier 1; an attestation (with a nullifier that is banned along with the owner) or a large bond reaches tier 2. The registry charges every new tab against that day's limit.
+- **MandateVault.** Holds the agent's funds. The agent consents to its owner once. A mandate has a cap, an expiry and a merchant allowlist, and reissuing it starts a new epoch. The vault refuses anything outside it before money moves.
+- **Tabs.** Instead of one transaction per call, one on-chain `openTab` locks money for one merchant, and each call is paid with an off-chain ML-DSA-87 voucher for the running total. The merchant closes the tab with the last voucher (at once when it is full, otherwise by a cron), and the rest goes back to the vault. Payment is x402-shaped: `GET /v2/signal` answers 402 with the `agentag-tab` terms, and the paid call is a `POST` with the signatures in the body, since a 4.6 KB ML-DSA-87 signature doesn't fit in HTTP headers.
+- **Owner key from the passkey.** On [/v2/create](https://agentag-eth.vercel.app/v2/create), the browser gets the passkey's WebAuthn PRF output and derives the owner's ML-DSA-87 key with HKDF. That key signs the bond, the mandate and the revocation, and it never leaves the page.
+- **verifyAgentV2.** The merchant's check, in order: `name`, `key` (registered on-chain), `vault`, `binding` (the mandate was signed for this name by the owner the name points to), `mandate`, `merchant`, `budget`, `owner` (bonded, not banned) and `tier`.
 
-Live on **Base Sepolia**, because Sepolia L1 now prices contract code too high for the 14.6 KB verifier. `pnpm --filter setup v2:demo` deploys the contracts and runs the whole story; the latest run is in [docs/v2-demo-run.json](docs/v2-demo-run.json):
+Live on **Base Sepolia**, because Sepolia L1 now prices contract code too high for the 14.6 KB verifier; ENS names stay on Sepolia. `pnpm v2:deploy` brings up the contracts and the demo agent `pq.agentag.eth`. `pnpm v2:demo` runs the whole story through the merchant's v2 lab, and the latest run is in [docs/v2-demo-run.json](docs/v2-demo-run.json):
 
 | Step | Result |
 | --- | --- |
-| Owner enrolls with a 0.001 ETH bond | [tx](https://sepolia.basescan.org/tx/0x97aff8b9107b41904e13ccf06c526c4d4ed29d114a2758c45e17dcfb6be25ae7) |
-| Owner signs a mandate: 0.0005 ETH cap, merchant 1 only | [tx](https://sepolia.basescan.org/tx/0x277f71473351ae31d7346d48863dc570c740de32a2f97a8ce6000acef481cbfa) |
-| Agent pays merchant 1 | [tx](https://sepolia.basescan.org/tx/0x339398587856d12c655bb5997ddadee858b11905689a73063145d8ba5aa36afa) |
-| Pays a merchant outside the mandate | refused by the vault, `MerchantNotAllowed` |
-| Pays over the cap | refused, `OverCap` |
-| Replays a signed payment | refused, `NonceUsed` |
-| Two merchants report the owner: banned, bond slashed | [1](https://sepolia.basescan.org/tx/0xc1ee6da2b97a7582b884208edac5a276b4c5a73ddd3df9c83acb1fcd2a23f815) · [2](https://sepolia.basescan.org/tx/0x35f6fda37a1a56179aee1a1877e28aa5a28197ddd121375397ad22c155fe8219) |
-| The banned owner's agent pays inside its mandate | refused, `OwnerNotActive` |
+| A new owner posts a 0.0001 ETH bond, and its agent gets a funded mandate | [bond](https://sepolia.basescan.org/tx/0x9511fea6d80b5244ec43b239e0ab06e37849c162eaf3294830b0053743379c6a) · [mandate](https://sepolia.basescan.org/tx/0x5afebdefb64edf33ab1fe692b97e7565748fc8a658611159fb35b572409c267e) |
+| The agent pays through a tab | [tab opened](https://sepolia.basescan.org/tx/0xc5545803d7a71953cd277bdd12effa077767cb794157c177b7156f4d61ffbce4) |
+| Two approved merchants report the owner: pending ban, 120 s to appeal | [1](https://sepolia.basescan.org/tx/0xf3689d91d5f29090ca6ce0ba6a6497c5689d2a0045ec6ba57b9dde69589b345f) · [2](https://sepolia.basescan.org/tx/0x93ebbdefcdfdc5702cbb3ceb1e3fca9da4a692b1897c0e1cdfae16f865d7f650) |
+| No appeal: banned, and the bond is slashed to the reporters | [finalize](https://sepolia.basescan.org/tx/0x39c920e0e80c4e364c152166c2837f3b30c576695be1e1c58fe352ec9b73c13a) |
+| The banned owner's agent tries to pay | refused, `owner` and `tier` fail |
+| A new agent of the same owner asks for a mandate | the vault refuses, `OwnerNotActive` |
+| A brand-new owner starts over | [a new bond](https://sepolia.basescan.org/tx/0x695caca7ec90111958966102faa7983a6d45f93f8885c2f2385ae6a63d7fdd36), tier 0, 0.000002 ETH a day |
 
-Gas, measured: ML-DSA-87 verification 5.4M per signature, key registration 3 transactions of up to 9.7M. 72 contract tests pass, including a real ML-DSA-87 signature from `@noble/post-quantum` and a TypeScript/Solidity digest cross-check for every action. Still to do: tabs (one on-chain signature per many requests), owner keys derived from the passkey PRF, appeals and trust tiers on-chain.
+Gas, measured: an ML-DSA-87 verification costs 5.4M, and registering a key takes three transactions of up to 9.7M (sent in one block). 129 contract tests pass, including a real ML-DSA-87 signature from `@noble/post-quantum` and a TypeScript/Solidity digest cross-check for all 17 actions. Core has 51 tests (verifyAgentV2, the tab scheme, request signatures).
+
+Not done, on purpose or for now:
+- v1 is not retired. The plan's cutover step (deleting AgentMandate and the HCS record) is skipped, because the demo and the video run on v1.
+- The attester is a dev role: no real proof-of-personhood is wired in.
+- The demo owner is still tier 0, so the agent can open two tabs a day until it builds history. `pnpm v2:deploy --warm` takes it to tier 1 once it is an hour old.
 
 ## Who can write the record
 
@@ -175,7 +183,8 @@ pnpm onchain     # HCS topic, agent wallet, AgentMandate, ENSv2 names, mandate, 
 pnpm merchant    # x402 merchant on :4021 behind the identity guard (MERCHANT_URL=http://localhost:4021 for a local run)
 pnpm agent       # the agent pays once, signed with both keys
 pnpm dev         # the site on :3000
-pnpm --filter setup v2:demo   # v2 on Base Sepolia: ML-DSA-87 verifier, OwnerRegistry, MandateVault, one full story
+pnpm v2:deploy  # v2 on Base Sepolia: registry, vault, merchants, the demo agent pq.agentag.eth
+pnpm v2:demo    # the whole v2 story through the merchant's /v2/lab
 ```
 
 Every setup step writes to `.env` and skips what is already done, so reruns are safe. `pnpm onchain` also creates the second merchant account, writes `TRUSTED_REPORTERS`, and reissues the mandate when `MERCHANT_URL` or `MANDATE_SCOPE` changes the allowed hosts.
@@ -244,8 +253,8 @@ Agents send `x-agent-name`, `x-agent-ts`, `x-agent-sig`, `x-agent-pq-key` and `x
 | --- | --- | --- |
 | AgentMandate | Sepolia | `0x97920f091840a0a9aa57e7e86c7a5fe6f82dc506` |
 | MLDSAVerifier (v2 adapter, ML-DSA-87) | Base Sepolia | `0x4974927d9f01364aa83cdf3efd4c86f490d0acfa` |
-| OwnerRegistry (v2) | Base Sepolia | `0xe2d13a7e205aad9138d848aedce32ee3fb61fe74` |
-| MandateVault (v2) | Base Sepolia | `0xde219690b07a52c543706674970ea35cd538aca2` |
+| OwnerRegistry (v2) | Base Sepolia | `0xfd89108dd7dde89ecbb4b85b86a5b869a39f4b5a` |
+| MandateVault (v2) | Base Sepolia | `0x9d9aa785501f2b01d60fba251f50d38261d40105` |
 | UniversalResolverV2 | Sepolia | `0x5d25c1d6acbb71b7a28aa7899618a3412a8303e3` |
 | ETHRegistrar (ENSv2) | Sepolia | `0xabe76f6c8dfced81aa5a2bb8034202a7136b94ca` |
 | ERC-8004 IdentityRegistry | Sepolia, Hedera | `0x8004A818BFB912233c491871b3d84c89A494BD9e` (shop.agentag.eth is #11989) |

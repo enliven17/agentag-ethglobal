@@ -35,15 +35,15 @@ for (const step of STEPS) {
   if (r.status !== 200) throw new Error(`${step}: ${r.status} ${JSON.stringify(r.body)}`)
   out[step] = r.body
   const b = r.body
-  const line: Record<string, string> = {
-    pay: `paid through a tab: ${b.tx}`,
-    report: `two merchants reported: ${(b.reports as string[]).join(' ')}; ${b.status} until ${new Date(Number(b.banAt) * 1000).toISOString()}`,
-    finalize: `no appeal: ${b.status}, ${b.slashed} ETH bond slashed to the reporters (${b.tx})`,
-    retry: `the banned owner's agent pays: ${b.status === 403 ? `refused, ${(b.checks as { id: string; ok: boolean }[]).filter((c) => !c.ok).map((c) => c.id).join(', ')}` : `NOT refused (${b.status})`}`,
-    fresh: `a new agent of the same owner: ${b.refused ? `the vault refuses its mandate, ${b.refused}` : 'NOT refused'}`,
-    newOwner: `a new owner starts over: bond ${b.bond} ETH, tier ${b.tier}, ${b.dailyLimit} ETH a day (${b.tx})`,
+  const line: Record<string, () => string> = {
+    pay: () => `paid through a tab: ${b.tx}`,
+    report: () => `two merchants reported: ${(b.reports as string[]).join(' ')}; ${b.status} until ${new Date(Number(b.banAt) * 1000).toISOString()}`,
+    finalize: () => `no appeal: ${b.status}, ${b.slashed} ETH bond slashed to the reporters (${b.tx})`,
+    retry: () => `the banned owner's agent pays: ${b.status === 403 ? `refused, ${(b.checks as { id: string; ok: boolean }[]).filter((c) => !c.ok).map((c) => c.id).join(', ')}` : `NOT refused (${b.status})`}`,
+    fresh: () => `a new agent of the same owner: ${b.refused ? `the vault refuses its mandate, ${b.refused}` : 'NOT refused'}`,
+    newOwner: () => `a new owner starts over: bond ${b.bond} ETH, tier ${b.tier}, ${b.dailyLimit} ETH a day (${b.tx})`,
   }
-  console.log(`${step.padEnd(9)} ${line[step]}`)
+  console.log(`${step.padEnd(9)} ${line[step]()}`)
 }
 writeFileSync(`${ROOT}docs/v2-demo-run.json`, `${JSON.stringify({ at: new Date().toISOString(), chain: 'Base Sepolia', merchant: base, steps: out }, null, 2)}\n`)
 console.log('\nWrote docs/v2-demo-run.json')
