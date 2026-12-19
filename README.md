@@ -114,24 +114,25 @@ v1 checks identity at the merchant. v2 closes the two gaps that leaves: owners c
 - **Owner key from the passkey.** On [/v2/create](https://agentag-eth.vercel.app/v2/create), the browser gets the passkey's WebAuthn PRF output and derives the owner's ML-DSA-87 key with HKDF. That key signs the bond, the mandate and the revocation, and it never leaves the page.
 - **verifyAgentV2.** The merchant's check, in order: `name`, `key` (registered on-chain), `vault`, `binding` (the mandate was signed for this name by the owner the name points to), `mandate`, `merchant`, `budget`, `owner` (bonded, not banned) and `tier`.
 
-Live on **Base Sepolia**, because Sepolia L1 now prices contract code too high for the 14.6 KB verifier; ENS names stay on Sepolia. `pnpm v2:deploy` brings up the contracts and the demo agent `pq.agentag.eth`. `pnpm v2:demo` runs the whole story through the merchant's v2 lab, and the latest run is in [docs/v2-demo-run.json](docs/v2-demo-run.json):
+Live on **Base Sepolia**, because Sepolia L1 now prices contract code too high for the 14.6 KB verifier; ENS names stay on Sepolia. `pnpm v2:deploy` brings up the contracts and the demo agent `pq.agentag.eth`. `pnpm v2:demo` runs the whole story through the merchant's v2 lab ([live](https://agentag-eth.vercel.app/v2/lab)); the latest run, against the live merchant, is in [docs/v2-demo-run.json](docs/v2-demo-run.json):
 
 | Step | Result |
 | --- | --- |
-| A new owner posts a 0.0001 ETH bond, and its agent gets a funded mandate | [bond](https://sepolia.basescan.org/tx/0x9511fea6d80b5244ec43b239e0ab06e37849c162eaf3294830b0053743379c6a) · [mandate](https://sepolia.basescan.org/tx/0x5afebdefb64edf33ab1fe692b97e7565748fc8a658611159fb35b572409c267e) |
-| The agent pays through a tab | [tab opened](https://sepolia.basescan.org/tx/0xc5545803d7a71953cd277bdd12effa077767cb794157c177b7156f4d61ffbce4) |
-| Two approved merchants report the owner: pending ban, 120 s to appeal | [1](https://sepolia.basescan.org/tx/0xf3689d91d5f29090ca6ce0ba6a6497c5689d2a0045ec6ba57b9dde69589b345f) · [2](https://sepolia.basescan.org/tx/0x93ebbdefcdfdc5702cbb3ceb1e3fca9da4a692b1897c0e1cdfae16f865d7f650) |
-| No appeal: banned, and the bond is slashed to the reporters | [finalize](https://sepolia.basescan.org/tx/0x39c920e0e80c4e364c152166c2837f3b30c576695be1e1c58fe352ec9b73c13a) |
+| A new owner posts a 0.0001 ETH bond, and its agent gets a funded mandate | [bond](https://sepolia.basescan.org/tx/0x91fbb6c13377060d8be71c75e7111609bbc3ad8209bfb4776b7d6fa56c0ab236) · [mandate](https://sepolia.basescan.org/tx/0xcead58fba454870b2a2c346cc4efc05cd3c9d28968a3f61fa16d10bfbfa695c5) |
+| The agent pays through a tab | [tab opened](https://sepolia.basescan.org/tx/0xd8e8a38c0fa9ee33ee336b5cd1278ca9a183d126f5ba1342fb9830190cce1f95) |
+| Two approved merchants report the owner: pending ban, 120 s to appeal | [1](https://sepolia.basescan.org/tx/0xa1b5c0d18a2099f989ecdadf13c4b9bb2b458932ff57e92bb1e353542c4c4ff8) · [2](https://sepolia.basescan.org/tx/0x8ceb1d9f2097dfe030886aafc2ed457b943b575ffab4986a39195d27cfd36d7c) |
+| No appeal: banned, and the bond is slashed to the reporters | [finalize](https://sepolia.basescan.org/tx/0x476a1351b1a42a7aee852c339b12e642f92a752eebf2b67b58bc527b41c696c8) |
 | The banned owner's agent tries to pay | refused, `owner` and `tier` fail |
 | A new agent of the same owner asks for a mandate | the vault refuses, `OwnerNotActive` |
-| A brand-new owner starts over | [a new bond](https://sepolia.basescan.org/tx/0x695caca7ec90111958966102faa7983a6d45f93f8885c2f2385ae6a63d7fdd36), tier 0, 0.000002 ETH a day |
+| A brand-new owner starts over | [a new bond](https://sepolia.basescan.org/tx/0xbbc4f4a362c7f63d86f9544ddff40b0933b8b308ec4d4617424f8336a3f9464b), tier 0, 0.000002 ETH a day |
 
 Gas, measured: an ML-DSA-87 verification costs 5.4M, and registering a key takes three transactions of up to 9.7M (sent in one block). 129 contract tests pass, including a real ML-DSA-87 signature from `@noble/post-quantum` and a TypeScript/Solidity digest cross-check for all 17 actions. Core has 51 tests (verifyAgentV2, the tab scheme, request signatures).
 
 Not done, on purpose or for now:
 - v1 is not retired. The plan's cutover step (deleting AgentMandate and the HCS record) is skipped, because the demo and the video run on v1.
 - The attester is a dev role: no real proof-of-personhood is wired in.
-- The demo owner is still tier 0, so the agent can open two tabs a day until it builds history. `pnpm v2:deploy --warm` takes it to tier 1 once it is an hour old.
+- The demo owner is still tier 0, so the agent can open two tabs a day until it builds history. `pnpm v2:deploy --warm` takes it to tier 1 on a day its limit is not used up.
+- The tab-closing cron runs once a day (Vercel Hobby allows no more); paid calls also close due tabs as they pass.
 
 ## Who can write the record
 

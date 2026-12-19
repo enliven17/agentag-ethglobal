@@ -1,57 +1,57 @@
 {
-  "at": "2026-12-19T10:58:28.586Z",
+  "at": "2026-12-19T11:16:24.408Z",
   "chain": "Base Sepolia",
-  "merchant": "http://localhost:4021",
+  "merchant": "https://agentag-merchant.vercel.app",
   "steps": {
     "start": {
-      "id": "v2a15bb3246e50",
-      "owner": "mallory-v2a15bb3246e50.agentag.eth",
-      "ownerId": "0x76e262e4af84912d80359d79049eeca2c421ca994b1c7d0a854d1035c8e26479",
-      "agent": "bot.mallory-v2a15bb3246e50.agentag.eth",
-      "agentId": "0x65eedc4da818531ff231c372222f993be51d7ce65523f628491f24c976a23daf",
+      "id": "v28b0827e82b67",
+      "owner": "mallory-v28b0827e82b67.agentag.eth",
+      "ownerId": "0x526e71039751f18794ffe2ac6a325ac17757f45f9cdeb713797af2efce19b4bf",
+      "agent": "bot.mallory-v28b0827e82b67.agentag.eth",
+      "agentId": "0x1b29c07843029aace8c3dc5ade9eab8b34fbc95ee96f08511ac56b791e41fbea",
       "bond": "0.0001",
-      "enrollTx": "https://sepolia.basescan.org/tx/0x9511fea6d80b5244ec43b239e0ab06e37849c162eaf3294830b0053743379c6a",
-      "issueTx": "https://sepolia.basescan.org/tx/0x5afebdefb64edf33ab1fe692b97e7565748fc8a658611159fb35b572409c267e"
+      "enrollTx": "https://sepolia.basescan.org/tx/0x91fbb6c13377060d8be71c75e7111609bbc3ad8209bfb4776b7d6fa56c0ab236",
+      "issueTx": "https://sepolia.basescan.org/tx/0xcead58fba454870b2a2c346cc4efc05cd3c9d28968a3f61fa16d10bfbfa695c5"
     },
     "pay": {
       "status": 200,
       "paid": true,
-      "tx": "https://sepolia.basescan.org/tx/0xc5545803d7a71953cd277bdd12effa077767cb794157c177b7156f4d61ffbce4",
+      "tx": "https://sepolia.basescan.org/tx/0xd8e8a38c0fa9ee33ee336b5cd1278ca9a183d126f5ba1342fb9830190cce1f95",
       "checks": null
     },
     "report": {
       "reports": [
-        "https://sepolia.basescan.org/tx/0xf3689d91d5f29090ca6ce0ba6a6497c5689d2a0045ec6ba57b9dde69589b345f",
-        "https://sepolia.basescan.org/tx/0x93ebbdefcdfdc5702cbb3ceb1e3fca9da4a692b1897c0e1cdfae16f865d7f650"
+        "https://sepolia.basescan.org/tx/0xa1b5c0d18a2099f989ecdadf13c4b9bb2b458932ff57e92bb1e353542c4c4ff8",
+        "https://sepolia.basescan.org/tx/0x8ceb1d9f2097dfe030886aafc2ed457b943b575ffab4986a39195d27cfd36d7c"
       ],
       "status": "PendingBan",
-      "banAt": 1797677894,
+      "banAt": 1797678978,
       "challengeWindow": 120
     },
     "finalize": {
-      "tx": "https://sepolia.basescan.org/tx/0x39c920e0e80c4e364c152166c2837f3b30c576695be1e1c58fe352ec9b73c13a",
+      "tx": "https://sepolia.basescan.org/tx/0x476a1351b1a42a7aee852c339b12e642f92a752eebf2b67b58bc527b41c696c8",
       "status": "Banned",
       "slashed": "0.0001",
       "payouts": [
         {
           "event": "Credited",
-          "ownerId": "0x76e262e4af84912d80359d79049eeca2c421ca994b1c7d0a854d1035c8e26479",
+          "ownerId": "0x526e71039751f18794ffe2ac6a325ac17757f45f9cdeb713797af2efce19b4bf",
           "payTo": "0x23dAF11eD83A69456F2Ed7B597940261e29Ea331",
           "amount": "50000000000000"
         },
         {
           "event": "Credited",
-          "ownerId": "0x76e262e4af84912d80359d79049eeca2c421ca994b1c7d0a854d1035c8e26479",
+          "ownerId": "0x526e71039751f18794ffe2ac6a325ac17757f45f9cdeb713797af2efce19b4bf",
           "payTo": "0x23dAF11eD83A69456F2Ed7B597940261e29Ea331",
           "amount": "50000000000000"
         },
         {
           "event": "Slashed",
-          "ownerId": "0x76e262e4af84912d80359d79049eeca2c421ca994b1c7d0a854d1035c8e26479",
+          "ownerId": "0x526e71039751f18794ffe2ac6a325ac17757f45f9cdeb713797af2efce19b4bf",
           "amount": "100000000000000"
         }
       ],
-      "claimTx": "https://sepolia.basescan.org/tx/0x6df08b3547fcc8bebef92231d41e4e5fae0d9294e1bb724abbf52edcf4faf39b"
+      "claimTx": "https://sepolia.basescan.org/tx/0x3422807e91a3bf64d6b3bbfd024ad39a8fe1773dfea553cb4806331555ae199a"
     },
     "retry": {
       "status": 403,
@@ -63,13 +63,13 @@
           "id": "name",
           "ok": true,
           "label": "Name publishes a post-quantum key and a vault",
-          "detail": "ml-dsa-87:0x65eedc4da818531ff231c372222f993be51d7ce65523f628491f24c976a23daf"
+          "detail": "ml-dsa-87:0x1b29c07843029aace8c3dc5ade9eab8b34fbc95ee96f08511ac56b791e41fbea"
         },
         {
           "id": "key",
           "ok": true,
           "label": "ML-DSA-87 key is registered on-chain",
-          "detail": "0x65eedc4d…"
+          "detail": "0x1b29c078…"
         },
         {
           "id": "vault",
@@ -86,7 +86,7 @@
           "id": "mandate",
           "ok": true,
           "label": "Mandate is active",
-          "detail": "2026-12-20T10:55:49.000Z"
+          "detail": "2026-12-20T11:13:52.000Z"
         },
         {
           "id": "merchant",
@@ -114,12 +114,12 @@
       ]
     },
     "fresh": {
-      "agentId": "0x8fef37c6af11e58bfd0b87e0a9d2477d4b9979db4a4f44d7afb20054a8b282fa",
+      "agentId": "0xceadee8ed1959121b4121d9807da4c837307314e6ec01b895ab788bebc461277",
       "refused": "OwnerNotActive"
     },
     "newOwner": {
-      "ownerId": "0xfbdcb11de81eb527c76293bebce1bcf0b54ecac74b8d4b3ec579ff7342c0b19f",
-      "tx": "https://sepolia.basescan.org/tx/0x695caca7ec90111958966102faa7983a6d45f93f8885c2f2385ae6a63d7fdd36",
+      "ownerId": "0x6e78f3727434a3de0ea15e0356c5a6e7b17b844baad9a918e8327e98b1572330",
+      "tx": "https://sepolia.basescan.org/tx/0xbbc4f4a362c7f63d86f9544ddff40b0933b8b308ec4d4617424f8336a3f9464b",
       "bond": "0.0001",
       "tier": 0,
       "dailyLimit": "0.000002"
