@@ -36,6 +36,8 @@ export function createPqChain(opts: { privateKey: Hex; rpcUrl?: string; lock?: <
     return run
   })
 
+  let next = 0
+
   async function gasFor(call: PqCall) {
     if (call.gas) return call.gas
     for (let i = 0; ; i++) {
@@ -54,8 +56,20 @@ export function createPqChain(opts: { privateKey: Hex; rpcUrl?: string; lock?: <
     if (!calls.length) return []
     const gas = await Promise.all(calls.map(gasFor))
     const hashes = await lock(async () => {
-      const base = await pub.getTransactionCount({ address: account.address, blockTag: 'pending' })
-      return Promise.all(calls.map((call, i) => wallet.writeContract({ ...call, account, chain: baseSepolia, gas: gas[i], nonce: base + i } as never)))
+      for (let attempt = 0; ; attempt++) {
+        // the public RPC is load balanced: right after a round, some nodes still report the old
+        // pending count, so never go below the nonce this process handed out last
+        const pending = await pub.getTransactionCount({ address: account.address, blockTag: 'pending' })
+        const base = Math.max(pending, next) + (attempt ? attempt : 0)
+        try {
+          const sent = await Promise.all(calls.map((call, i) => wallet.writeContract({ ...call, account, chain: baseSepolia, gas: gas[i], nonce: base + i } as never)))
+          next = base + calls.length
+          return sent
+        } catch (e) {
+          if (attempt >= 3 || !/nonce|underpriced|already known/i.test(String(e))) throw e
+          await sleep(2000)
+        }
+      }
     })
     const receipts = await Promise.all(hashes.map((hash) => pub.waitForTransactionReceipt({ hash, timeout: 180_000 })))
     receipts.forEach((r, i) => {

@@ -12,6 +12,7 @@ const LINKS: { href: string; label: string; wide?: boolean }[] = [
   { href: '/agent', label: 'Check' },
   { href: '/create', label: 'Create' },
   { href: '/lab', label: 'Lab' },
+  { href: '/v2', label: 'v2' },
   { href: '/console', label: 'Console', wide: true },
   { href: '/docs', label: 'Docs', wide: true },
 ]
