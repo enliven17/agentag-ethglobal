@@ -23,7 +23,9 @@ export function deploymentFromEnv(env: Record<string, string | undefined> = proc
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-export function createPqChain(opts: { privateKey: Hex; rpcUrl?: string; lock?: <T>(fn: () => Promise<T>) => Promise<T> }) {
+export type NonceStore = { get(): Promise<number>; set(n: number): Promise<void> }
+
+export function createPqChain(opts: { privateKey: Hex; rpcUrl?: string; lock?: <T>(fn: () => Promise<T>) => Promise<T>; nonces?: NonceStore }) {
   const account = privateKeyToAccount(opts.privateKey)
   const transport = http(opts.rpcUrl || 'https://sepolia.base.org', { timeout: 60_000, retryCount: 3 })
   const pub = createPublicClient({ chain: baseSepolia, transport }) as PublicClient
@@ -56,20 +58,30 @@ export function createPqChain(opts: { privateKey: Hex; rpcUrl?: string; lock?: <
     if (!calls.length) return []
     const gas = await Promise.all(calls.map(gasFor))
     const hashes = await lock(async () => {
-      for (let attempt = 0; ; attempt++) {
-        // the public RPC is load balanced: right after a round, some nodes still report the old
-        // pending count, so never go below the nonce this process handed out last
-        const pending = await pub.getTransactionCount({ address: account.address, blockTag: 'pending' })
-        const base = Math.max(pending, next) + (attempt ? attempt : 0)
-        try {
-          const sent = await Promise.all(calls.map((call, i) => wallet.writeContract({ ...call, account, chain: baseSepolia, gas: gas[i], nonce: base + i } as never)))
-          next = base + calls.length
-          return sent
-        } catch (e) {
-          if (attempt >= 3 || !/nonce|underpriced|already known/i.test(String(e))) throw e
-          await sleep(2000)
+      // the public RPC is load balanced: right after a round, some nodes still report the old
+      // pending count. Never go below the last nonce handed out (kept across serverless
+      // instances by opts.nonces), and move a single call up when its nonce turns out taken.
+      const pending = await pub.getTransactionCount({ address: account.address, blockTag: 'pending' })
+      let n = Math.max(pending, next, (await opts.nonces?.get().catch(() => 0)) ?? 0)
+      const sent: Hex[] = []
+      try {
+        for (const [i, call] of calls.entries()) {
+          for (let attempt = 0; ; attempt++) {
+            try {
+              sent.push(await wallet.writeContract({ ...call, account, chain: baseSepolia, gas: gas[i], nonce: n } as never))
+              n++
+              break
+            } catch (e) {
+              if (attempt >= 5 || !/nonce|underpriced|already known/i.test(String(e))) throw e
+              n++
+            }
+          }
         }
+      } finally {
+        next = n
+        await opts.nonces?.set(n).catch(() => null)
       }
+      return sent
     })
     const receipts = await Promise.all(hashes.map((hash) => pub.waitForTransactionReceipt({ hash, timeout: 180_000 })))
     receipts.forEach((r, i) => {
