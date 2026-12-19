@@ -9,7 +9,7 @@ import { toJSON, v2 } from '@agentag/core'
 import { PRICE, TAB_AMOUNT, TAB_TTL } from 'setup/v2/config'
 import { sql, withLock } from '../db.ts'
 import { chain, deployment, explorer, merchant, verify } from './state.ts'
-import { getTab, recordClose, recordOpen, recordVoucher, type TabRow } from './tabs-db.ts'
+import { dueTabs, getTab, recordClose, recordOpen, recordVoucher, type TabRow } from './tabs-db.ts'
 
 export type SignalBody = { agent?: { name?: string; ts?: string; sig?: string; key?: string }; payment?: v2.PaymentHeader }
 const lockTab = <T>(tabId: Hex, fn: () => Promise<T>) => (sql ? withLock(`tab:${tabId.toLowerCase()}`, fn) : fn())
@@ -100,6 +100,8 @@ export async function signal(req: Request, res: Response) {
     openTx: r.openTx && explorer(r.openTx),
     closeTx: r.closeTx && explorer(r.closeTx),
   }
+  // the cron runs once a day on Vercel Hobby, so each paid call also closes up to two due tabs
+  for (const t of (await dueTabs().catch(() => [])).filter((t) => t.tabId !== tabId).slice(0, 2)) await closeTab(t).catch((e) => console.error(`closing ${t.tabId} failed`, e))
   res.setHeader('x-payment-response', v2.encodeHeader(receipt))
   const rate = await fetch('https://testnet.mirrornode.hedera.com/api/v1/network/exchangerate').then((x) => x.json()).catch(() => null)
   const usd = rate?.current_rate ? rate.current_rate.cent_equivalent / rate.current_rate.hbar_equivalent / 100 : null
