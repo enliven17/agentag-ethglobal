@@ -11,6 +11,7 @@
     "onchain": "pnpm --filter setup onchain",
     "brand": "pnpm --filter setup exec tsx ../../brand/build.mts",
     "e2e": "pnpm --filter setup exec tsx --test src/e2e.ts",
-    "soak": "pnpm --filter setup exec tsx src/soak.ts"
+    "soak": "pnpm --filter setup exec tsx src/soak.ts",
+    "v2:deploy": "pnpm --filter setup v2:deploy"
   }
 }
