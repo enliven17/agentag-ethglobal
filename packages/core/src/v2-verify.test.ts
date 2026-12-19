@@ -86,8 +86,7 @@ test('a merchant outside the mandate fails merchant', async () => {
 })
 
 test('request signatures: good, stale, wrong key, tampered path', () => {
-  const h = signRequest(agent, NAME, 'GET', '/v2/signal', NOW)
-  const hdr = { name: h['x-agent-name'], ts: h['x-agent-ts'], sig: h['x-agent-pq-sig'], key: h['x-agent-pq-pubkey'] }
+  const hdr = signRequest(agent, NAME, 'GET', '/v2/signal', NOW)
   assert.equal(checkRequest(hdr, 'GET', '/v2/signal', agent.keyId, NOW).ok, true)
   assert.equal(checkRequest(hdr, 'GET', '/v2/signal', agent.keyId, NOW + 1000).status, 401)
   assert.equal(checkRequest({ ...hdr, sig: undefined }, 'GET', '/v2/signal', agent.keyId, NOW).status, 401)

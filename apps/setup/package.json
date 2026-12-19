@@ -23,6 +23,7 @@
   },
   "exports": {
     "./ens": "./src/ens.ts",
-    "./passkey": "./src/passkey.ts"
+    "./passkey": "./src/passkey.ts",
+    "./v2/config": "./src/v2/config.ts"
   }
 }

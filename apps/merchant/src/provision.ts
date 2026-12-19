@@ -63,7 +63,8 @@ export async function sendRound(calls: Call[]) {
   return receipts
 }
 
-const recordsCall = (name: string, records: { addr?: Address; text?: Record<string, string>; data?: Record<string, Hex> }): Call => {
+export type Records = { addr?: Address; text?: Record<string, string>; data?: Record<string, Hex> }
+export const recordsCall = (name: string, records: { addr?: Address; text?: Record<string, string>; data?: Record<string, Hex> }): Call => {
   const dns = dnsEncode(name)
   const calls: Hex[] = []
   for (const [k, v] of Object.entries(records.data ?? {})) calls.push(encodeFunctionData({ abi: resolverRolesAbi, functionName: 'setData', args: [dns, k, v] }))
@@ -104,10 +105,14 @@ const agentRecords = (a: AgentWallet, context: string) => ({
 })
 
 // owner name <label>.agentag.eth vouching for ownerId, with its own registry, and the first agent under it
-export async function provisionOwner(input: { label: string; ownerId: Hex; agentLabel: string; agent: AgentWallet; context: string; extra?: Call[] }) {
+// v2 passes its own agent records (vault and ML-DSA-87 key) instead of a v1 wallet
+type AgentSpec = { agent: AgentWallet; records?: undefined } | { agent?: undefined; records: Records }
+const recordsFor = (input: AgentSpec & { context: string }) => input.records ?? agentRecords(input.agent!, input.context)
+
+export async function provisionOwner(input: { label: string; ownerId: Hex; agentLabel: string; context: string; extra?: Call[] } & AgentSpec) {
   const ownerName = `${input.label}.${PARENT}`
   const agentName = `${input.agentLabel}.${ownerName}`
-  const [deployed] = await sendRound([deployRegistryCall(), recordsCall(ownerName, { text: { [KEYS.owner]: input.ownerId } }), recordsCall(agentName, agentRecords(input.agent, input.context)), ...(input.extra ?? [])])
+  const [deployed] = await sendRound([deployRegistryCall(), recordsCall(ownerName, { text: { [KEYS.owner]: input.ownerId } }), recordsCall(agentName, recordsFor(input)), ...(input.extra ?? [])])
   const [log] = parseEventLogs({ abi: factoryAbi, eventName: 'ProxyDeployed', logs: deployed.logs })
   const registry = log.args.proxyAddress as Address
   await sendRound([registerCall(parentRegistry(), input.label, registry), registerCall(registry, input.agentLabel)])
@@ -115,9 +120,9 @@ export async function provisionOwner(input: { label: string; ownerId: Hex; agent
 }
 
 // another agent under an owner name that already exists
-export async function provisionAgent(input: { ownerName: string; registry: Address; agentLabel: string; agent: AgentWallet; context: string; extra?: Call[] }) {
+export async function provisionAgent(input: { ownerName: string; registry: Address; agentLabel: string; context: string; extra?: Call[] } & AgentSpec) {
   const agentName = `${input.agentLabel}.${input.ownerName}`
-  await sendRound([recordsCall(agentName, agentRecords(input.agent, input.context)), registerCall(input.registry, input.agentLabel), ...(input.extra ?? [])])
+  await sendRound([recordsCall(agentName, recordsFor(input)), registerCall(input.registry, input.agentLabel), ...(input.extra ?? [])])
   return agentName
 }
 

@@ -11,6 +11,7 @@ import { reserveOwnerSpend, sql, takeQuota } from './db.ts'
 import { lab } from './lab.ts'
 import { create } from './create.ts'
 import { submit } from './hcs.ts'
+import { v2Routes } from './v2/routes.ts'
 
 const env = (k: string) => {
   const v = process.env[k]
@@ -236,5 +237,7 @@ app.post('/agent/run', async (req, res) => {
 
 app.use('/lab', lab)
 app.use('/create', create)
+// v2 runs next to v1: bonded owners, vault-enforced mandates, tabs, ML-DSA-87 only
+app.use('/v2', v2Routes)
 
 export default app
