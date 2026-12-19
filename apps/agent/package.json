@@ -5,7 +5,8 @@
   "scripts": {
     "start": "tsx --env-file=../../.env src/run.ts",
     "create": "tsx --env-file=../../.env src/create.ts",
-    "status": "tsx --env-file=../../.env src/status.ts"
+    "status": "tsx --env-file=../../.env src/status.ts",
+    "v2": "tsx --env-file=../../.env src/v2/run.ts"
   },
   "dependencies": {
     "@agentag/core": "workspace:*",
@@ -21,6 +22,7 @@
     "typescript": "^7.0.2"
   },
   "exports": {
-    "./pay": "./src/pay.ts"
+    "./pay": "./src/pay.ts",
+    "./v2": "./src/v2/pay.ts"
   }
 }

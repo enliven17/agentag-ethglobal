@@ -1,0 +1,55 @@
+// The v2 agent: every request is signed with ML-DSA-87 only, and a 402 is answered with a tab
+// voucher instead of a fresh on-chain payment. Tabs are remembered per merchant in `store`.
+import { createPublicClient, http, keccak256, toHex, type Hex, type PublicClient } from 'viem'
+import { baseSepolia } from 'viem/chains'
+import { v2 } from '@agentag/core'
+import type { PayResult } from '../pay.ts'
+
+export type AgentKeysV2 = { name: string; pqSeed: string }
+export type PayV2Options = {
+  store?: v2.TabStore
+  pqRpcUrl?: string
+  client?: PublicClient
+  // the merchant's registered host must be the host the agent is calling; skipped for localhost
+  checkMerchantHost?: (req: v2.TabRequirements, host: string) => Promise<boolean>
+}
+
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/
+const shared = v2.memoryTabStore()
+
+export async function registryHostMatches(client: PublicClient, req: v2.TabRequirements, host: string) {
+  if (LOCAL.test(host)) return true
+  const m = await v2.readMerchant(client, req.extra.registry, req.extra.merchantId)
+  return m.active && m.hostHash.toLowerCase() === keccak256(toHex(host)).toLowerCase()
+}
+
+async function body(res: Response) {
+  const text = await res.text()
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return text
+  }
+}
+
+export async function payOnceV2(keys: AgentKeysV2, target: URL, opts: PayV2Options = {}): Promise<PayResult & { tab?: v2.TabPayload }> {
+  const pq = v2.pqKeys(keys.pqSeed)
+  const signed = () => v2.signRequest(pq, keys.name, 'GET', target.pathname)
+  const first = await fetch(target, { headers: signed() })
+  if (first.status !== 402) return { status: first.status, body: await body(first), payment: null }
+
+  const offer = (await body(first)) as { accepts?: v2.TabRequirements[] }
+  const req = offer.accepts?.find((a) => a.scheme === v2.TAB_SCHEME)
+  if (!req) return { status: 402, body: offer, payment: null }
+  const client = opts.client ?? (createPublicClient({ chain: baseSepolia, transport: http(opts.pqRpcUrl) }) as PublicClient)
+  const hostOk = await (opts.checkMerchantHost ?? ((r, h) => registryHostMatches(client, r, h)))(req, target.hostname)
+  if (!hostOk) throw new Error(`merchant ${req.extra.merchantId.slice(0, 10)}… is not registered for ${target.hostname}`)
+
+  const tab = v2.payTab(pq, req, opts.store ?? shared)
+  const header: v2.PaymentHeader = { x402Version: v2.X402_VERSION, scheme: v2.TAB_SCHEME, network: req.network, payload: tab }
+  const res = await fetch(target, { headers: { ...signed(), 'x-payment': v2.encodeHeader(header) } })
+  const receipt = res.headers.get('x-payment-response')
+  return { status: res.status, body: await body(res), payment: receipt ? v2.decodeHeader(receipt) : null, tab }
+}
+
+export const agentIdOf = (pqSeed: string): Hex => v2.pqKeys(pqSeed).keyId
