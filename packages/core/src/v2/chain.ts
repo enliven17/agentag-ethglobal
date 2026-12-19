@@ -72,8 +72,11 @@ export function createPqChain(opts: { privateKey: Hex; rpcUrl?: string; lock?: <
               n++
               break
             } catch (e) {
-              if (attempt >= 5 || !/nonce|underpriced|already known/i.test(String(e))) throw e
-              n++
+              if (attempt >= 12 || !/nonce|underpriced|already known/i.test(String(e))) throw e
+              // a lagging node can be several transactions behind: ask again and jump past it
+              const fresh = await pub.getTransactionCount({ address: account.address, blockTag: 'pending' }).catch(() => 0)
+              n = Math.max(n + 1, fresh)
+              await sleep(500)
             }
           }
         }
