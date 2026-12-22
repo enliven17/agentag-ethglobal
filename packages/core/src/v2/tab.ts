@@ -23,13 +23,16 @@ export type PaymentHeader = { x402Version: number; scheme: typeof TAB_SCHEME; ne
 export const encodeHeader = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64')
 export const decodeHeader = <T>(s: string): T => JSON.parse(Buffer.from(s, 'base64').toString()) as T
 
-export type OpenTab = { tabId: Hex; tabNonce: bigint; amount: bigint; expiry: number; cumulative: bigint }
+// `cumulative` is the highest total this agent has signed; `open` stays until the merchant confirms the tab
+export type OpenTab = { tabId: Hex; tabNonce: bigint; amount: bigint; expiry: number; cumulative: bigint; open?: TabPayload['open'] }
 // keyed by agent and merchant: one process may pay for several agents (the lab, create)
-export type TabStore = { get(key: string): OpenTab | undefined; set(key: string, t: OpenTab): void }
+export type TabStore = { get(key: string): OpenTab | undefined; set(key: string, t: OpenTab): void; delete(key: string): void }
 export const memoryTabStore = (): TabStore => {
   const m = new Map<string, OpenTab>()
-  return { get: (k) => m.get(k.toLowerCase()), set: (k, t) => void m.set(k.toLowerCase(), t) }
+  return { get: (k) => m.get(k.toLowerCase()), set: (k, t) => void m.set(k.toLowerCase(), t), delete: (k) => void m.delete(k.toLowerCase()) }
 }
+
+export const tabKey = (agentId: Hex, merchantId: Hex) => `${agentId}:${merchantId}`
 
 const randomNonce = () => {
   const b = crypto.getRandomValues(new Uint8Array(16))
@@ -47,24 +50,46 @@ export function payTab(keys: { secretKey: Uint8Array; keyId: Hex }, req: TabRequ
   const price = BigInt(req.amount)
   const extra = req.extra
   const agentId = keys.keyId
-  const key = `${agentId}:${extra.merchantId}`
+  const key = tabKey(agentId, extra.merchantId)
   let tab = store.get(key)
-  let open: TabPayload['open']
   if (!tab || tab.expiry - now <= 60 || tab.cumulative + price > tab.amount) {
     const tabNonce = randomNonce()
     const amount = BigInt(extra.tabAmount)
     if (price > amount) throw new Error('price is larger than a whole tab')
     const expiry = now + extra.tabTtl
-    tab = { tabId: tabIdOf(agentId, tabNonce), tabNonce, amount, expiry, cumulative: 0n }
-    open = { tabNonce: tabNonce.toString(), amount: amount.toString(), expiry, sig: signDigest(keys.secretKey, openDigest(extra, agentId, tabNonce, amount, expiry)) }
+    const open = { tabNonce: tabNonce.toString(), amount: amount.toString(), expiry, sig: signDigest(keys.secretKey, openDigest(extra, agentId, tabNonce, amount, expiry)) }
+    tab = { tabId: tabIdOf(agentId, tabNonce), tabNonce, amount, expiry, cumulative: 0n, open }
   }
   const cumulative = tab.cumulative + price
   const sig = signDigest(keys.secretKey, voucherDigest(extra, agentId, tab.tabId, cumulative))
   store.set(key, { ...tab, cumulative })
-  return { agentId, open, voucher: { tabId: tab.tabId, cumulative: cumulative.toString(), sig } }
+  return { agentId, open: tab.open, voucher: { tabId: tab.tabId, cumulative: cumulative.toString(), sig } }
 }
 
-export type KnownTab = { amount: bigint; expiry: number; cumulative: bigint }
+// The merchant accepted the voucher, so the tab is open and its open-tab signature is no longer needed
+export function confirmTab(store: TabStore, key: string) {
+  const tab = store.get(key)
+  if (tab) store.set(key, { ...tab, open: undefined })
+}
+
+// What the merchant says about a tab when it turns a voucher down; null when it doesn't know the tab
+export type TabState = { cumulative: string; closed: boolean } | null
+
+// A lost response or a failed request leaves the two sides with different totals. The agent takes the
+// merchant's total only when it is no higher than what the agent itself signed; otherwise, or when the
+// tab is closed, it forgets the tab and the next payment opens a new one.
+export function resyncTab(store: TabStore, key: string, state: TabState) {
+  const tab = store.get(key)
+  if (!tab) return
+  if (state === null) return tab.open ? store.set(key, { ...tab, cumulative: 0n }) : store.delete(key)
+  if (state.closed || BigInt(state.cumulative) > tab.cumulative) return store.delete(key)
+  store.set(key, { ...tab, cumulative: BigInt(state.cumulative), open: undefined })
+}
+
+// clocks differ by a little; without this an agent a second ahead could never open a full-length tab
+const CLOCK_SKEW = 120
+
+export type KnownTab = { amount: bigint; expiry: number; cumulative: bigint; closeTx?: string | null }
 
 // The merchant's side, before anything is sent on-chain. `known` is the tab as the merchant stored it.
 export function checkTabPayload(p: TabPayload, extra: TabExtra, price: bigint, publicKey: Uint8Array, expectedAgentId: Hex, known: KnownTab | null, now = Math.floor(Date.now() / 1000)): string | null {
@@ -78,12 +103,14 @@ export function checkTabPayload(p: TabPayload, extra: TabExtra, price: bigint, p
     expiry = p.open.expiry
     if (tabIdOf(p.agentId, tabNonce).toLowerCase() !== p.voucher.tabId.toLowerCase()) return 'tab id does not match its nonce'
     if (amount !== BigInt(extra.tabAmount)) return 'tab amount differs from what the merchant asked'
-    if (expiry > now + extra.tabTtl || expiry <= now + 60) return 'tab expiry is out of range'
+    if (expiry > now + extra.tabTtl + CLOCK_SKEW || expiry <= now + 60) return 'tab expiry is out of range'
     if (!verifyDigest(publicKey, openDigest(extra, p.agentId, tabNonce, amount, expiry), p.open.sig)) return 'bad open-tab signature'
   } else if (known) {
     amount = known.amount
     expiry = known.expiry
     stored = known.cumulative
+    // a closed tab can't be collected again, so a voucher on it is worth nothing
+    if (known.closeTx) return 'tab is closed'
     if (expiry <= now) return 'tab has expired'
   } else {
     return 'unknown tab and no open-tab signature'

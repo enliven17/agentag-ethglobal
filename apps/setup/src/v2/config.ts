@@ -15,6 +15,7 @@ export const V2_CONFIG = {
 export const MAX_TAB_TTL = 86_400n
 export const PRICE = 10n ** 11n // per /v2/signal call
 export const TAB_AMOUNT = 10n ** 12n // ten calls per tab
-export const TAB_TTL = 3_600
+// close to the vault's one-day maximum, so the merchant's daily cron sees nearly every tab before it expires
+export const TAB_TTL = 82_800
 
 export const MERCHANT_HOSTS = ['agentag-merchant.vercel.app', 'second-merchant.example'] as const

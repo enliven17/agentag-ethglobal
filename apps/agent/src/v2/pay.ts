@@ -44,12 +44,23 @@ export async function payOnceV2(keys: AgentKeysV2, target: URL, opts: PayV2Optio
   const hostOk = await (opts.checkMerchantHost ?? ((r, h) => registryHostMatches(client, r, h)))(req, target.hostname)
   if (!hostOk) throw new Error(`merchant ${req.extra.merchantId.slice(0, 10)}… is not registered for ${target.hostname}`)
 
-  const tab = v2.payTab(pq, req, opts.store ?? shared)
-  const payment: v2.PaymentHeader = { x402Version: v2.X402_VERSION, scheme: v2.TAB_SCHEME, network: req.network, payload: tab }
-  // the 4.6 KB ML-DSA-87 signatures ride in the body; headers can't carry them
-  const res = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: v2.signRequest(pq, keys.name, 'POST', target.pathname), payment }) })
-  const receipt = res.headers.get('x-payment-response')
-  return { status: res.status, body: await body(res), payment: receipt ? v2.decodeHeader(receipt) : null, tab }
+  const store = opts.store ?? shared
+  const key = v2.tabKey(pq.keyId, req.extra.merchantId)
+  // one retry: when the merchant's total for the tab differs from ours, take its answer and pay again
+  for (let attempt = 0; ; attempt++) {
+    const tab = v2.payTab(pq, req, store)
+    const payment: v2.PaymentHeader = { x402Version: v2.X402_VERSION, scheme: v2.TAB_SCHEME, network: req.network, payload: tab }
+    // the 4.6 KB ML-DSA-87 signatures ride in the body; headers can't carry them
+    const res = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: v2.signRequest(pq, keys.name, 'POST', target.pathname), payment }) })
+    const answer = await body(res)
+    if (res.ok) v2.confirmTab(store, key)
+    else if (answer && typeof answer === 'object' && 'tab' in answer) {
+      v2.resyncTab(store, key, answer.tab as v2.TabState)
+      if (attempt === 0 && res.status !== 403) continue
+    }
+    const receipt = res.headers.get('x-payment-response')
+    return { status: res.status, body: answer, payment: receipt ? v2.decodeHeader(receipt) : null, tab }
+  }
 }
 
 export const agentIdOf = (pqSeed: string): Hex => v2.pqKeys(pqSeed).keyId

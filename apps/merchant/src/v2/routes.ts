@@ -1,11 +1,10 @@
 // Everything v2 lives under /v2, next to the unchanged v1 merchant.
 import { Router, type NextFunction, type Request, type Response } from 'express'
-import { keccak256, toHex, type Hex } from 'viem'
+import { keccak256, toHex } from 'viem'
 import { toJSON, v2 } from '@agentag/core'
 import { PRICE, TAB_AMOUNT } from 'setup/v2/config'
-import { closeTab, offer, signal } from './signal.ts'
+import { offer, settleDue, signal } from './signal.ts'
 import { chain, deployment, enabled, explorer, merchant, verify } from './state.ts'
-import { dueTabs } from './tabs-db.ts'
 import { lab } from './lab.ts'
 import { create } from './create.ts'
 
@@ -18,6 +17,9 @@ const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Re
     if (res.headersSent) return next(err)
     res.status(502).json({ error: 'v2 request failed', detail: err.message.slice(0, 300) })
   })
+
+// an unset secret must lock the route, not make 'Bearer undefined' the password
+const authorized = (req: Request, key: string) => !!process.env[key] && req.header('authorization') === `Bearer ${process.env[key]}`
 
 v2Routes.use((_req, res, next) => (enabled() ? next() : res.status(503).json({ error: 'v2 is not configured on this merchant' })))
 
@@ -38,7 +40,7 @@ v2Routes.get('/', (_req, res) => {
       'POST /v2/signal': 'paid per call: body {agent: {name, ts, sig, key}, payment}, ML-DSA-87 signatures base64',
       'GET /v2/verify?name=': 'verifyAgentV2 for any name',
       'POST /v2/report': 'Bearer REPORT_TOKEN, body {name, reason}: this merchant reports the owner on-chain',
-      'POST /v2/tabs/close': 'Bearer CRON_SECRET: closes full and expiring tabs',
+      'POST /v2/tabs/close': 'Bearer CRON_SECRET: collects every voucher held and refunds expired tabs',
       'POST /v2/lab/start …': 'the v2 ban lab: bond, tab, two reports, challenge window, slash',
       'POST /v2/create/start …': 'make your own v2 agent, owned by an ML-DSA-87 key derived from your passkey',
     },
@@ -56,7 +58,7 @@ v2Routes.post('/signal', wrap(signal))
 
 // a merchant flags an owner on-chain; two distinct merchants start the challenge window
 v2Routes.post('/report', wrap(async (req, res) => {
-  if (req.header('authorization') !== `Bearer ${process.env.REPORT_TOKEN}`) return res.status(401).end()
+  if (!authorized(req, 'REPORT_TOKEN')) return res.status(401).end()
   const { name, reason } = req.body ?? {}
   if (typeof name !== 'string' || typeof reason !== 'string' || reason.length > 280) return res.status(400).json({ error: 'name and reason (max 280 chars) required' })
   const verdict = await verify(name, 0n)
@@ -74,19 +76,9 @@ v2Routes.post('/report', wrap(async (req, res) => {
 
 // Vercel cron calls with GET and the same bearer token
 const closeDue = wrap(async (req, res) => {
-  if (req.header('authorization') !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).end()
-  const closed: string[] = []
-  const failed: string[] = []
-  for (const t of await dueTabs()) {
-    try {
-      const tx = await closeTab(t)
-      if (tx) closed.push(explorer(tx))
-    } catch (e) {
-      console.error(`closing ${t.tabId} failed`, e)
-      failed.push(t.tabId as Hex)
-    }
-  }
-  res.json({ closed, failed })
+  if (!authorized(req, 'CRON_SECRET')) return res.status(401).end()
+  const { settled, failed } = await settleDue({ all: true })
+  res.json({ settled: settled.map(explorer), failed })
 })
 v2Routes.get('/tabs/close', closeDue)
 v2Routes.post('/tabs/close', closeDue)

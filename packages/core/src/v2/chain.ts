@@ -165,5 +165,6 @@ export const calls = {
   openTab: (d: Deployment, agentId: Hex, tabNonce: bigint, merchantId: Hex, amount: bigint, expiry: number, sig: Hex): PqCall => ({
     address: d.vault, abi: mandateVaultAbi as Abi, functionName: 'openTab', args: [agentId, tabNonce, merchantId, amount, BigInt(expiry), sig],
   }),
+  refundTab: (d: Deployment, tabId: Hex): PqCall => ({ address: d.vault, abi: mandateVaultAbi as Abi, functionName: 'refundTab', args: [tabId] }),
   closeTab: (d: Deployment, tabId: Hex, cumulative: bigint, sig: Hex): PqCall => ({ address: d.vault, abi: mandateVaultAbi as Abi, functionName: 'closeTab', args: [tabId, cumulative, sig] }),
 }

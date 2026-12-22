@@ -57,11 +57,17 @@ export async function recordClose(tabId: Hex, tx: string) {
   await retry(() => sql!`update v2_tabs set close_tx = ${tx} where tab_id = ${tabId.toLowerCase()}`)
 }
 
-// open tabs worth closing now: spent in full, or within ten minutes of expiry with something to collect
-export async function dueTabs(now = Math.floor(Date.now() / 1000)): Promise<TabRow[]> {
-  if (!sql) return [...memory.values()].filter((t) => !t.closeTx && t.voucherSig && t.expiry > now && (t.cumulative === t.amount || t.expiry - now <= 600))
+// Open tabs to settle now: full ones, ones within ten minutes of expiry with something to collect, and
+// expired ones, whose money goes back to the agent. The daily cron passes `all` and collects every voucher.
+export async function dueTabs(opts: { all?: boolean; now?: number } = {}): Promise<TabRow[]> {
+  const now = opts.now ?? Math.floor(Date.now() / 1000)
+  const window = opts.all ? 10 ** 9 : 600
+  if (!sql) return [...memory.values()].filter((t) => !t.closeTx && (t.expiry + REFUND_MARGIN < now || (t.voucherSig && t.expiry > now && (t.cumulative === t.amount || t.expiry - now <= window))))
   await table()
-  const rows = (await retry(() => sql!`select * from v2_tabs where close_tx is null and voucher_sig is not null and expiry > ${now}
-    and (cumulative = amount or expiry - ${now} <= 600)`)) as Record<string, unknown>[]
+  const rows = (await retry(() => sql!`select * from v2_tabs where close_tx is null and (expiry < ${now - REFUND_MARGIN}
+    or (voucher_sig is not null and expiry > ${now} and (cumulative = amount or expiry < ${now + window}))) order by expiry limit 40`)) as Record<string, unknown>[]
   return rows.map(fromRow)
 }
+
+// the vault refunds only once the chain's own clock is past the expiry
+export const REFUND_MARGIN = 60

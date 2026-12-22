@@ -13,7 +13,7 @@ import { labelFree, PARENT, provisionOwner, seal, unseal } from '../provision.ts
 import { agentRecords } from './lab.ts'
 import { BASE, chain, deployment, explorer, merchant, verify } from './state.ts'
 
-type Made = { label: string; name: string; ownerId: Hex; ownerKey: Hex; agentSeed: string; cap: string; expiry: string; enrolled?: string; issued?: string; revoked?: string }
+type Made = { label: string; name: string; ownerId: Hex; ownerKey: Hex; agentSeed: string; cap: string; expiry: string; enrolled?: string; issued?: string; revoked?: string; tab?: string }
 
 const PUBLIC_KEY_BYTES = 2592 // ML-DSA-87
 const CAP = 5n * 10n ** 12n
@@ -42,8 +42,13 @@ async function save(made: Made, ip: string) {
 }
 async function limited(req: Request, res: Response, lockId: number, perIp: number, perHour: number) {
   if (!sql) return false
-  const q = await retry(() => takeQuota('demo_runs', ipOf(req), perIp, perHour, lockId)).catch(() => 'ok' as const)
+  const q = await retry(() => takeQuota('demo_runs', ipOf(req), perIp, perHour, lockId)).catch(() => null)
   if (q === 'ok') return false
+  // no quota, no sponsored bond: each start spends the relayer's ETH
+  if (!q) {
+    fail(res, 503, 'the rate limiter is unavailable, try again in a minute')
+    return true
+  }
   fail(res, 429, q === 'ip' ? `one try every ${perIp} seconds per visitor` : 'the budget for this hour is spent, try later')
   return true
 }
@@ -51,6 +56,10 @@ async function limited(req: Request, res: Response, lockId: number, perIp: numbe
 const mandateOf = (made: Made) => {
   const agent = v2.pqKeys(made.agentSeed)
   return { agentId: agent.keyId, nameNode: namehash(made.name), cap: BigInt(made.cap), expiry: BigInt(made.expiry), merchantIds: [merchant().keyId] }
+}
+const parseTab = (s: string): v2.OpenTab => {
+  const t = JSON.parse(s)
+  return { ...t, tabNonce: BigInt(t.tabNonce), amount: BigInt(t.amount), cumulative: BigInt(t.cumulative) }
 }
 const nameOf = (req: Request) => {
   const name = String(req.body?.name ?? req.query.name ?? '')
@@ -124,8 +133,14 @@ create.post('/pay', async (req, res) => {
   try {
     const made = await load(name)
     if (!made?.issued) return fail(res, 404, 'no agent with a mandate by that name')
-    const r = await payOnceV2({ name, pqSeed: made.agentSeed }, new URL('/v2/signal', BASE), { pqRpcUrl: process.env.PQ_RPC_URL, client: chain().pub })
+    // the open tab is kept with the agent, so the next call reuses it whichever instance serves it
+    const store = v2.memoryTabStore()
+    const key = v2.tabKey(v2.pqKeys(made.agentSeed).keyId, merchant().keyId)
+    if (made.tab) store.set(key, parseTab(made.tab))
+    const r = await payOnceV2({ name, pqSeed: made.agentSeed }, new URL('/v2/signal', BASE), { store, pqRpcUrl: process.env.PQ_RPC_URL, client: chain().pub })
     const body = r.body as { verdict?: v2.VerdictV2; error?: string }
+    const tab = store.get(key)
+    await save({ ...((await load(name)) ?? made), tab: tab && toJSON(tab) }, ipOf(req))
     res.type('json').send(toJSON({ status: r.status, paid: r.status === 200, receipt: r.payment, error: body?.error, checks: body?.verdict?.checks ?? null }))
   } catch (err) {
     console.error('v2 create pay failed', err)

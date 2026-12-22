@@ -14,6 +14,13 @@ export const deployment = () => {
   return d
 }
 
+// tests swap the chain and the ENS check for fakes
+let fakeVerify: ((name: string, amount: bigint) => Promise<v2.VerdictV2>) | null = null
+export function setForTests(fakes: { chain: v2.PqChain; verify: typeof fakeVerify }) {
+  chainCache = fakes.chain
+  fakeVerify = fakes.verify
+}
+
 let chainCache: v2.PqChain | null = null
 export const chain = () =>
   (chainCache ??= v2.createPqChain({
@@ -36,6 +43,7 @@ export const merchant = () => keysOf('MERCHANT1_PQ_SEED')
 export const secondMerchant = () => keysOf('MERCHANT2_PQ_SEED')
 
 export const verify = (name: string, amount: bigint) => {
+  if (fakeVerify) return fakeVerify(name, amount)
   const d = deployment()
   return v2.verifyAgentV2({ name, registry: d.registry, vault: d.vault, verifier: d.verifier, pqChainId: d.chainId, merchantId: merchant().keyId, amount, pq: chain().pub, sepoliaRpcUrl: process.env.SEPOLIA_RPC_URL })
 }

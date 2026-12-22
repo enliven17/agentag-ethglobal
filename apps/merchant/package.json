@@ -5,7 +5,8 @@
   "scripts": {
     "start": "tsx --env-file=../../.env src/server.ts",
     "create-topic": "tsx --env-file=../../.env src/create-topic.ts",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "tsx --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@agentag/core": "workspace:*",

@@ -9,10 +9,20 @@ import { toJSON, v2 } from '@agentag/core'
 import { PRICE, TAB_AMOUNT, TAB_TTL } from 'setup/v2/config'
 import { sql, withLock } from '../db.ts'
 import { chain, deployment, explorer, merchant, verify } from './state.ts'
-import { dueTabs, getTab, recordClose, recordOpen, recordVoucher, type TabRow } from './tabs-db.ts'
+import { dueTabs, getTab, recordClose, recordOpen, recordVoucher, REFUND_MARGIN } from './tabs-db.ts'
 
 export type SignalBody = { agent?: { name?: string; ts?: string; sig?: string; key?: string }; payment?: v2.PaymentHeader }
-const lockTab = <T>(tabId: Hex, fn: () => Promise<T>) => (sql ? withLock(`tab:${tabId.toLowerCase()}`, fn) : fn())
+// One request at a time per tab. The lease outlasts an on-chain open or close.
+const local = new Map<string, Promise<unknown>>()
+function lockTab<T>(tabId: Hex, fn: () => Promise<T>): Promise<T> {
+  const key = `tab:${tabId.toLowerCase()}`
+  if (sql) return withLock(key, fn, 200_000)
+  const run = (local.get(key) ?? Promise.resolve()).then(fn, fn)
+  local.set(key, run.catch(() => null))
+  return run
+}
+
+const chainTab = (tabId: Hex) => chain().pub.readContract({ address: deployment().vault, abi: v2.mandateVaultAbi, functionName: 'tabs', args: [tabId] })
 
 export async function requirements(path: string): Promise<v2.TabRequirements> {
   const d = deployment()
@@ -28,11 +38,37 @@ export async function requirements(path: string): Promise<v2.TabRequirements> {
   }
 }
 
-export async function closeTab(t: TabRow) {
-  if (!t.voucherSig || t.closeTx) return null
-  const [r] = await chain().send([v2.calls.closeTab(deployment(), t.tabId, t.cumulative, t.voucherSig)])
-  await recordClose(t.tabId, r.transactionHash)
+// Collects the best voucher, or refunds the agent once the tab has expired. Call with the tab's lock held.
+async function settle(tabId: Hex): Promise<string | null> {
+  const t = await getTab(tabId)
+  if (!t || t.closeTx) return null
+  // settled on-chain already, but the answer was lost before it was recorded
+  if ((await chainTab(tabId)).settled) {
+    await recordClose(tabId, 'settled')
+    return null
+  }
+  const now = Math.floor(Date.now() / 1000)
+  const expired = t.expiry + REFUND_MARGIN < now
+  if (!expired && (!t.voucherSig || t.expiry <= now)) return null
+  const d = deployment()
+  const [r] = await chain().send([expired ? v2.calls.refundTab(d, tabId) : v2.calls.closeTab(d, tabId, t.cumulative, t.voucherSig!)])
+  await recordClose(tabId, r.transactionHash)
   return r.transactionHash
+}
+
+export async function settleDue(opts: { all?: boolean; max?: number; except?: Hex } = {}) {
+  const settled: string[] = []
+  const failed: Hex[] = []
+  for (const t of (await dueTabs({ all: opts.all })).filter((t) => t.tabId.toLowerCase() !== opts.except?.toLowerCase()).slice(0, opts.max ?? 40)) {
+    try {
+      const tx = await lockTab(t.tabId, () => settle(t.tabId))
+      if (tx) settled.push(tx)
+    } catch (e) {
+      console.error(`settling ${t.tabId} failed`, e)
+      failed.push(t.tabId)
+    }
+  }
+  return { settled, failed }
 }
 
 export async function offer(req: Request, res: Response) {
@@ -62,32 +98,40 @@ export async function signal(req: Request, res: Response) {
   const tabId = p.voucher.tabId
 
   const result = await lockTab(tabId, async () => {
-    const known = await getTab(tabId)
+    let known = await getTab(tabId)
+    // `tab` in a refusal tells the agent where the merchant stands, so it can correct its own total
+    const state = (): v2.TabState => (known ? { cumulative: known.cumulative.toString(), closed: !!known.closeTx || known.expiry <= Date.now() / 1000 } : null)
     const problem = v2.checkTabPayload(p, terms.extra, PRICE, publicKey, verdict.agentId!, known)
-    if (problem) return { status: 402, error: problem }
+    if (problem) return { status: 402, error: problem, tab: state() }
     let openTx: string | null = null
     if (!known) {
-      const call = v2.calls.openTab(deployment(), p.agentId, BigInt(p.open!.tabNonce), terms.extra.merchantId, BigInt(p.open!.amount), p.open!.expiry, p.open!.sig)
+      const open = p.open!
+      const call = v2.calls.openTab(deployment(), p.agentId, BigInt(open.tabNonce), terms.extra.merchantId, BigInt(open.amount), open.expiry, open.sig)
       // the vault enforces the mandate, cap, balance and the owner's daily tier limit; ask it first
       const refused = await chain().refusal(call)
-      if (refused) return { status: 403, error: `the vault refused to open the tab: ${refused}` }
-      const [r] = await chain().send([call])
-      openTx = r.transactionHash
-      await recordOpen({ tabId, agentId: p.agentId, merchantId: terms.extra.merchantId, amount: BigInt(p.open!.amount), expiry: p.open!.expiry, openTx })
+      if (refused) {
+        // it also refuses a tab that is already open: an earlier request opened it and then failed
+        const onChain = await chainTab(tabId)
+        if (onChain.amount === 0n || onChain.settled) return { status: 403, error: `the vault refused to open the tab: ${refused}`, tab: { cumulative: '0', closed: true } }
+      } else {
+        const [r] = await chain().send([call])
+        openTx = r.transactionHash
+      }
+      await recordOpen({ tabId, agentId: p.agentId, merchantId: terms.extra.merchantId, amount: BigInt(open.amount), expiry: open.expiry, openTx })
+      known = await getTab(tabId)
     }
     const cumulative = BigInt(p.voucher.cumulative)
-    if (!(await recordVoucher(tabId, cumulative, p.voucher.sig))) return { status: 409, error: 'a newer voucher for this tab is already stored' }
+    if (!(await recordVoucher(tabId, cumulative, p.voucher.sig))) return { status: 409, error: 'a newer voucher for this tab is already stored', tab: state() }
     // a full tab is closed right away, so the merchant is paid on-chain without waiting for the cron
-    let closeTx: string | null = null
-    const amount = known?.amount ?? BigInt(p.open!.amount)
-    if (cumulative === amount) closeTx = await closeTab({ ...(known ?? { tabId, agentId: p.agentId, merchantId: terms.extra.merchantId, amount, expiry: p.open!.expiry, openTx, closeTx: null }), cumulative, voucherSig: p.voucher.sig }).catch((e) => {
-      console.error('closing a full tab failed, the cron will retry', e)
+    const amount = known!.amount
+    const closeTx = cumulative === amount ? await settle(tabId).catch((e) => {
+      console.error('closing a full tab failed, a later call or the cron will retry', e)
       return null
-    })
+    }) : null
     return { status: 200, openTx, closeTx, cumulative, amount }
   })
 
-  if (result.status !== 200) return send(result.status, { x402Version: v2.X402_VERSION, error: result.error, accepts: [terms] })
+  if (result.status !== 200) return send(result.status, { x402Version: v2.X402_VERSION, error: result.error, tab: result.tab, accepts: [terms] })
   const r = result as { openTx: string | null; closeTx: string | null; cumulative: bigint; amount: bigint }
   const receipt = {
     success: true,
@@ -100,10 +144,10 @@ export async function signal(req: Request, res: Response) {
     openTx: r.openTx && explorer(r.openTx),
     closeTx: r.closeTx && explorer(r.closeTx),
   }
-  // the cron runs once a day on Vercel Hobby, so each paid call also closes up to two due tabs
-  for (const t of (await dueTabs().catch(() => [])).filter((t) => t.tabId !== tabId).slice(0, 2)) await closeTab(t).catch((e) => console.error(`closing ${t.tabId} failed`, e))
+  // the cron runs once a day on Vercel Hobby, so each paid call also settles one other due tab
+  await settleDue({ max: 1, except: tabId }).catch((e) => console.error('settling due tabs failed', e))
   res.setHeader('x-payment-response', v2.encodeHeader(receipt))
-  const rate = await fetch('https://testnet.mirrornode.hedera.com/api/v1/network/exchangerate').then((x) => x.json()).catch(() => null)
+  const rate = await fetch('https://testnet.mirrornode.hedera.com/api/v1/network/exchangerate', { signal: AbortSignal.timeout(5000) }).then((x) => x.json()).catch(() => null)
   const usd = rate?.current_rate ? rate.current_rate.cent_equivalent / rate.current_rate.hbar_equivalent / 100 : null
   send(200, { asset: 'HBAR', usd, at: new Date().toISOString(), paidWith: 'agentag-tab', receipt })
 }
