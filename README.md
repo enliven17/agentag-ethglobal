@@ -47,6 +47,14 @@ Before an agent is paid, the merchant runs one check against public records the 
 
 Two reports from different merchants ban the owner, and every agent they own is refused, including wallets created after the ban.
 
+## Status
+
+A complete testnet demo, built for ETHGlobal. v1 (Sepolia and Hedera testnet) and v2 (Base Sepolia) both run on the live merchant.
+
+- **Tested:** 129 contract tests, plus the core, guard, merchant and setup suites (`pnpm test`). The full v2 story ran against the live merchant on 19 December 2026. The tab fixes of 22 December were tested on Base Sepolia from a local merchant before they were deployed.
+- **Not tested yet:** `/v2/create` with a real device passkey. It was tested with a simulated PRF output, and it needs a passkey provider that supports the WebAuthn PRF extension.
+- **Not for real funds.** The contracts and the ML-DSA library have had no independent audit, the attester is a stand-in, and the relayer, governor and merchant keys are plain environment variables.
+
 ## Try it live
 
 Everything runs on public testnets, with nothing to install:
@@ -200,7 +208,7 @@ The merchant deploys to Vercel as its own project with Root Directory `apps/merc
 ## Tests
 
 ```bash
-pnpm test        # core, guard and setup unit tests, plus forge tests (AgentMandate and the v2 contracts)
+pnpm test        # core, guard, merchant and setup unit tests, plus forge tests (AgentMandate and the v2 contracts)
 pnpm e2e         # the live stack: Sepolia, Hedera, merchant and site
 pnpm soak        # 20 live scenarios: payments, every refusal path, reports, bans and the site
 ```
