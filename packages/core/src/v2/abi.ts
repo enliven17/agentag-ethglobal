@@ -1,4 +1,4 @@
-// Generated from contracts/out by `forge build`; regenerate after changing contracts/src/v2.
+// Generated from contracts/out by `pnpm v2:abi`; rerun it after changing contracts/src/v2.
 // OwnerRegistry, MandateVault and the v2 ML-DSA-87 verifier adapter (src/v2/MLDSAVerifier.sol).
 
 export const ownerRegistryAbi = [

@@ -13,6 +13,7 @@
     "e2e": "pnpm --filter setup exec tsx --test src/e2e.ts",
     "soak": "pnpm --filter setup exec tsx src/soak.ts",
     "v2:deploy": "pnpm --filter setup v2:deploy",
-    "v2:demo": "pnpm --filter setup v2:demo"
+    "v2:demo": "pnpm --filter setup v2:demo",
+    "v2:abi": "pnpm --filter setup v2:abi"
   }
 }

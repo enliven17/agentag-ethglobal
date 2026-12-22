@@ -284,7 +284,8 @@ apps/setup      keys, on-chain bring up, end to end tests
 packages/core   verifyAgent, ML-DSA helpers, HCS reputation, owner trust tiers, ENSIP helpers, v2 keys and digests
 packages/guard  @agentag/guard: the check as one Express middleware
 contracts       AgentMandate, and v2: MLDSAVerifier, OwnerRegistry, MandateVault (Foundry)
-docs/decisions  architecture decisions, starting with the ML-DSA verifier and chain
+docs            STATUS.md (what is live and open), decisions, the latest v2:demo run
+AGENTS.md       guide for coding agents; CLAUDE.md loads it
 brand           logo, icons, banners, all generated from code
 ```
 
