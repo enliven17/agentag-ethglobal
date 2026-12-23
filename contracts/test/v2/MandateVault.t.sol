@@ -24,7 +24,7 @@ contract ReenterPayment {
         sig = sig_;
     }
 
-    receive() external payable {
+    function tokensReceived() external {
         try vault.pay(agent, merchant, 1, 99, sig) {}
         catch (bytes memory reason) {
             blocked = bytes4(reason) == bytes4(keccak256("ReentrancyGuardReentrantCall()"));
@@ -39,6 +39,7 @@ contract MandateVaultTest is V2TestBase {
     function setUp() public override {
         super.setUp();
         vault = new MandateVault(verifier, registry, 1 days);
+        token.approve(address(vault), type(uint256).max);
         registry.setVault(address(vault));
         _enroll(1e15);
         _merchant(merchant1, PAY_TO_1);
@@ -64,31 +65,33 @@ contract MandateVaultTest is V2TestBase {
     function test_firstIssueNeedsAgentConsent() public {
         bytes32[] memory ids = _list(merchant1);
         uint64 expiry = uint64(block.timestamp + 1 days);
-        bytes memory sig =
-            _sig(address(vault), Digests.ISSUE, owner, 0, abi.encode(agent, NAME, uint128(1_000_000), expiry, ids));
+        bytes memory sig = _sig(
+            address(vault), Digests.ISSUE, owner, 0, abi.encode(agent, NAME, uint128(1_000_000), expiry, ids, session)
+        );
         vm.expectRevert(MandateVault.BadSignature.selector);
-        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, sig, "");
+        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, session, sig, "");
     }
 
     function test_firstIssueWithAgentConsentSucceeds() public {
         bytes32[] memory ids = _list(merchant1);
         uint64 expiry = uint64(block.timestamp + 1 days);
-        bytes memory sig =
-            _sig(address(vault), Digests.ISSUE, owner, 0, abi.encode(agent, NAME, uint128(1_000_000), expiry, ids));
+        bytes memory sig = _sig(
+            address(vault), Digests.ISSUE, owner, 0, abi.encode(agent, NAME, uint128(1_000_000), expiry, ids, session)
+        );
         bytes memory bind = _sig(address(vault), Digests.BIND_AGENT, agent, 0, abi.encode(owner));
         vm.expectEmit(true, true, false, true, address(vault));
-        emit MandateVault.Issued(owner, agent, 1, 1_000_000, expiry);
-        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, sig, bind);
+        emit MandateVault.Issued(owner, agent, 1, 1_000_000, expiry, session);
+        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, session, sig, bind);
         assertEq(vault.mandateOf(agent).epoch, 1);
         assertEq(vault.boundOwnerOf(agent), owner);
     }
 
     function test_squatterCannotTakeABoundAgent() public {
         _bind();
-        registry.enroll{value: 1e15}(governor, _sig(address(registry), Digests.ENROLL, governor, 0, ""));
+        registry.enroll(governor, 1e15, _sig(address(registry), Digests.ENROLL, governor, 0, ""));
         bytes32[] memory ids = _list(merchant1);
         vm.expectRevert(MandateVault.AgentTaken.selector);
-        vault.issue(governor, agent, NAME, 1_000_000, uint64(block.timestamp + 1 days), ids, "", "");
+        vault.issue(governor, agent, NAME, 1_000_000, uint64(block.timestamp + 1 days), ids, session, "", "");
     }
 
     function test_payOverTierLimitAndCountsAsPaidTab() public {
@@ -113,7 +116,7 @@ contract MandateVaultTest is V2TestBase {
     function test_issueNeedsRegisteredAgent() public {
         bytes32[] memory ids = _list(merchant1);
         vm.expectRevert(MandateVault.KeyNotRegistered.selector);
-        vault.issue(owner, keccak256("unregistered"), NAME, 1, uint64(block.timestamp + 1 days), ids, "", "");
+        vault.issue(owner, keccak256("unregistered"), NAME, 1, uint64(block.timestamp + 1 days), ids, session, "", "");
     }
 
     function test_issueRefusesInactiveOwner() public {
@@ -121,28 +124,29 @@ contract MandateVaultTest is V2TestBase {
         _pendingBan();
         bytes32[] memory ids = _list(merchant1);
         vm.expectRevert(MandateVault.OwnerNotActive.selector);
-        vault.issue(owner, agent, NAME, 1_000_000, uint64(block.timestamp + 1 days), ids, "", "");
+        vault.issue(owner, agent, NAME, 1_000_000, uint64(block.timestamp + 1 days), ids, session, "", "");
     }
 
     function test_issueRejectsPastExpiry() public {
         _bind();
         bytes32[] memory ids = _list(merchant1);
         vm.expectRevert(MandateVault.Expired.selector);
-        vault.issue(owner, agent, NAME, 1_000_000, uint64(block.timestamp), ids, "", "");
+        vault.issue(owner, agent, NAME, 1_000_000, uint64(block.timestamp), ids, session, "", "");
     }
 
     function test_issueBadSignatureAndReplay() public {
         _bind();
         bytes32[] memory ids = _list(merchant1);
         uint64 expiry = uint64(block.timestamp + 1 days);
-        bytes memory sig =
-            _sig(address(vault), Digests.ISSUE, owner, 0, abi.encode(agent, NAME, uint128(1_000_000), expiry, ids));
+        bytes memory sig = _sig(
+            address(vault), Digests.ISSUE, owner, 0, abi.encode(agent, NAME, uint128(1_000_000), expiry, ids, session)
+        );
         vm.expectRevert(MandateVault.BadSignature.selector);
-        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, "bad", "");
+        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, session, "bad", "");
         assertEq(vault.nonces(owner), 0);
-        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, sig, "");
+        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, session, sig, "");
         vm.expectRevert(MandateVault.BadSignature.selector);
-        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, sig, "");
+        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, session, sig, "");
     }
 
     function test_payHappyPathByRelayer() public {
@@ -152,7 +156,7 @@ contract MandateVaultTest is V2TestBase {
         emit MandateVault.Paid(agent, merchant1, 500_000, 42);
         vm.prank(address(0xCAFE));
         vault.pay(agent, merchant1, 500_000, 42, sig);
-        assertEq(PAY_TO_1.balance, 500_000);
+        assertEq(token.balanceOf(PAY_TO_1), 500_000);
         assertEq(vault.balanceOf(agent), 1_500_000);
         assertTrue(vault.usedPay(agent, 42));
         MandateVault.Mandate memory mandate = vault.mandateOf(agent);
@@ -259,13 +263,13 @@ contract MandateVaultTest is V2TestBase {
         vm.expectRevert(MandateVault.BadSignature.selector);
         vault.withdraw(owner, agent, PAY_TO_1, 1, sig);
         vault.withdraw(owner, agent, PAY_TO_1, 1, _withdrawSig(owner, PAY_TO_1, 1));
-        assertEq(PAY_TO_1.balance, 1);
+        assertEq(token.balanceOf(PAY_TO_1), 1);
     }
 
     function test_withdrawAgentCompatibilityAlias() public {
         _ready(2_000_000, 3_000_000);
         vault.withdrawAgent(owner, agent, PAY_TO_1, 1, _withdrawSig(owner, PAY_TO_1, 1));
-        assertEq(PAY_TO_1.balance, 1);
+        assertEq(token.balanceOf(PAY_TO_1), 1);
     }
 
     function test_payInsufficientBalanceBeforeSignature() public {
@@ -329,7 +333,7 @@ contract MandateVaultTest is V2TestBase {
         bytes memory sig = _withdrawSig(owner, to, 1_000_000);
         vm.prank(address(0xBEEF));
         vault.withdraw(owner, agent, payable(to), 1_000_000, sig);
-        assertEq(to.balance, 1_000_000);
+        assertEq(token.balanceOf(to), 1_000_000);
         assertEq(vault.balanceOf(agent), 1_000_000);
         assertEq(vault.nonces(owner), 2);
         vm.expectRevert(MandateVault.BadSignature.selector);
@@ -355,11 +359,11 @@ contract MandateVaultTest is V2TestBase {
 
     function test_withdrawWorksBeforeIssueAndAfterBan() public {
         _bind();
-        vault.deposit{value: 2_000_000}(agent);
+        vault.deposit(agent, 2_000_000);
         _ban();
         vault.withdraw(owner, agent, PAY_TO_1, 2_000_000, _withdrawSig(owner, PAY_TO_1, 2_000_000));
         assertEq(vault.balanceOf(agent), 0);
-        assertEq(PAY_TO_1.balance, 2_000_000);
+        assertEq(token.balanceOf(PAY_TO_1), 2_000_000);
     }
 
     function test_withdrawMoreThanBalanceReverts() public {
@@ -373,7 +377,7 @@ contract MandateVaultTest is V2TestBase {
         RejectCredit receiver = new RejectCredit();
         bytes memory sig = _withdrawSig(owner, address(receiver), 1_000_000);
         uint256 nonce = vault.nonces(owner);
-        vm.expectRevert(MandateVault.TransferFailed.selector);
+        vm.expectRevert("rejected");
         vault.withdraw(owner, agent, payable(address(receiver)), 1_000_000, sig);
         assertEq(vault.nonces(owner), nonce);
         assertEq(vault.balanceOf(agent), 2_000_000);
@@ -387,9 +391,9 @@ contract MandateVaultTest is V2TestBase {
         _approve(id, true);
         _bind();
         _issue(_list(id), 3_000_000);
-        vault.deposit{value: 2_000_000}(agent);
+        vault.deposit(agent, 2_000_000);
         bytes memory sig = _paySig(id, 1_000_000, 0);
-        vm.expectRevert(MandateVault.TransferFailed.selector);
+        vm.expectRevert("rejected");
         vault.pay(agent, id, 1_000_000, 0, sig);
         assertFalse(vault.usedPay(agent, 0));
         assertEq(vault.balanceOf(agent), 2_000_000);
@@ -406,7 +410,7 @@ contract MandateVaultTest is V2TestBase {
         _approve(id, true);
         _bind();
         _issue(_list(id), 3_000_000);
-        vault.deposit{value: 2_000_000}(agent);
+        vault.deposit(agent, 2_000_000);
         receiver.configure(agent, id, _paySig(id, 1, 99));
         _pay(id, 1_000_000, 0);
         assertTrue(receiver.blocked());
@@ -415,9 +419,11 @@ contract MandateVaultTest is V2TestBase {
     }
 
     function test_depositBeforeBindingByAnyone() public {
-        vm.deal(address(0xCAFE), 1_000_000);
+        token.mint(address(0xCAFE), 1_000_000);
         vm.prank(address(0xCAFE));
-        vault.deposit{value: 1_000_000}(agent);
+        token.approve(address(vault), type(uint256).max);
+        vm.prank(address(0xCAFE));
+        vault.deposit(agent, 1_000_000);
         assertEq(vault.balanceOf(agent), 1_000_000);
         assertEq(vault.boundOwnerOf(agent), bytes32(0));
         assertFalse(vault.isAllowed(agent, bytes32(0)));
@@ -427,14 +433,14 @@ contract MandateVaultTest is V2TestBase {
         _bind();
         bytes32[] memory ids = _list(merchant1);
         uint64 expiry = uint64(block.timestamp + 1 days);
-        bytes memory fields = abi.encode(agent, NAME, uint128(1_000_000), expiry, ids);
+        bytes memory fields = abi.encode(agent, NAME, uint128(1_000_000), expiry, ids, session);
         bytes memory sig = _sig(address(registry), Digests.ISSUE, owner, 0, fields);
         vm.expectRevert(MandateVault.BadSignature.selector);
-        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, sig, "");
+        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, session, sig, "");
         sig = _sig(address(vault), Digests.ISSUE, owner, 0, fields);
         vm.chainId(block.chainid + 1);
         vm.expectRevert(MandateVault.BadSignature.selector);
-        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, sig, "");
+        vault.issue(owner, agent, NAME, 1_000_000, expiry, ids, session, sig, "");
     }
 
     function _bind() internal {
@@ -448,15 +454,20 @@ contract MandateVaultTest is V2TestBase {
 
     function _issue(bytes32[] memory ids, uint128 cap) internal {
         uint64 expiry = uint64(block.timestamp + 1 days);
-        bytes memory sig =
-            _sig(address(vault), Digests.ISSUE, owner, vault.nonces(owner), abi.encode(agent, NAME, cap, expiry, ids));
-        vault.issue(owner, agent, NAME, cap, expiry, ids, sig, "");
+        bytes memory sig = _sig(
+            address(vault),
+            Digests.ISSUE,
+            owner,
+            vault.nonces(owner),
+            abi.encode(agent, NAME, cap, expiry, ids, session)
+        );
+        vault.issue(owner, agent, NAME, cap, expiry, ids, session, sig, "");
     }
 
     function _ready(uint256 balance, uint128 cap) internal {
         _bind();
         _issue(_list(merchant1), cap);
-        vault.deposit{value: balance}(agent);
+        vault.deposit(agent, balance);
     }
 
     function _revoke() internal {
@@ -464,7 +475,7 @@ contract MandateVaultTest is V2TestBase {
     }
 
     function _paySig(bytes32 merchant, uint128 amount, uint256 nonce) internal view returns (bytes memory) {
-        return _sig(address(vault), Digests.PAY, agent, nonce, abi.encode(merchant, amount));
+        return _sessionSig(address(vault), Digests.PAY, agent, nonce, abi.encode(merchant, amount));
     }
 
     function _pay(bytes32 merchant, uint128 amount, uint256 nonce) internal {

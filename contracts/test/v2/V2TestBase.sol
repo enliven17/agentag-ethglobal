@@ -4,9 +4,13 @@ pragma solidity ^0.8.28;
 import {Test} from "forge-std/Test.sol";
 import {Digests} from "../../src/v2/Digests.sol";
 import {OwnerRegistry} from "../../src/v2/OwnerRegistry.sol";
+import {TestToken} from "./TestToken.sol";
 import {MockPQVerifier} from "./MockPQVerifier.sol";
 
 abstract contract V2TestBase is Test {
+    uint256 internal constant SESSION_PK = 0xA11CE;
+    address internal session = vm.addr(SESSION_PK);
+    TestToken internal token;
     MockPQVerifier internal verifier;
     OwnerRegistry internal registry;
     bytes32 internal governor;
@@ -21,14 +25,16 @@ abstract contract V2TestBase is Test {
 
     function setUp() public virtual {
         vm.warp(1_000_000);
-        vm.deal(address(this), 100 ether);
+        token = new TestToken();
+        token.mint(address(this), 100 ether);
         verifier = new MockPQVerifier();
         (governor,) = verifier.register("governor", 0);
         (owner,) = verifier.register("owner", 0);
         (agent,) = verifier.register("agent", 0);
         (merchant1,) = verifier.register("merchant1", 0);
         (merchant2,) = verifier.register("merchant2", 0);
-        registry = new OwnerRegistry(verifier, governor, _config());
+        registry = new OwnerRegistry(verifier, governor, _config(), token);
+        token.approve(address(registry), type(uint256).max);
     }
 
     function _sig(address target, bytes32 action, bytes32 signer, uint256 nonce, bytes memory fields)
@@ -39,13 +45,30 @@ abstract contract V2TestBase is Test {
         return abi.encode(signer, Digests.digest(block.chainid, target, action, signer, nonce, fields));
     }
 
+    function _sessionSig(address target, bytes32 action, bytes32 agentId, uint256 nonce, bytes memory fields)
+        internal
+        view
+        returns (bytes memory)
+    {
+        return _signWith(SESSION_PK, Digests.digest(block.chainid, target, action, agentId, nonce, fields));
+    }
+
+    function _signWith(uint256 pk, bytes32 digest) internal pure returns (bytes memory) {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, digest);
+        return abi.encodePacked(r, s, v);
+    }
+
     function _enroll(uint256 bond) internal {
-        registry.enroll{value: bond}(owner, _sig(address(registry), Digests.ENROLL, owner, 0, ""));
+        registry.enroll(owner, uint128(bond), _sig(address(registry), Digests.ENROLL, owner, 0, ""));
     }
 
     function _merchant(bytes32 id, address payTo) internal {
-        registry.enrollMerchant{value: _config().merchantBond}(
-            id, payable(payTo), HOST, _sig(address(registry), Digests.MERCHANT_ENROLL, id, 0, abi.encode(payTo, HOST))
+        registry.enrollMerchant(
+            id,
+            payable(payTo),
+            HOST,
+            _config().merchantBond,
+            _sig(address(registry), Digests.MERCHANT_ENROLL, id, 0, abi.encode(payTo, HOST))
         );
     }
 

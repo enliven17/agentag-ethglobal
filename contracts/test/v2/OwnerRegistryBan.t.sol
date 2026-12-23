@@ -54,8 +54,8 @@ contract OwnerRegistryBanTest is V2TestBase {
         assertEq(registry.credits(PAY_TO_2), 1 ether);
         registry.claim(PAY_TO_1);
         registry.claim(PAY_TO_2);
-        assertEq(PAY_TO_1.balance, 1 ether);
-        assertEq(PAY_TO_2.balance, 1 ether);
+        assertEq(token.balanceOf(PAY_TO_1), 1 ether);
+        assertEq(token.balanceOf(PAY_TO_2), 1 ether);
     }
 
     function test_remainderGoesToFirstReporter() public {
@@ -101,7 +101,8 @@ contract OwnerRegistryBanTest is V2TestBase {
     function test_penaltyCappedByRemainingMerchantBond() public {
         OwnerRegistry.Config memory cfg = _config();
         cfg.reportPenalty = cfg.merchantBond + 1;
-        registry = new OwnerRegistry(verifier, governor, cfg);
+        registry = new OwnerRegistry(verifier, governor, cfg, token);
+        token.approve(address(registry), type(uint256).max);
         _readyReports(1 ether);
         _pendingBan();
         _appeal();
@@ -148,7 +149,7 @@ contract OwnerRegistryBanTest is V2TestBase {
         _ban();
         vm.prank(address(0xCAFE));
         registry.claim(PAY_TO_1);
-        assertEq(PAY_TO_1.balance, 1 ether);
+        assertEq(token.balanceOf(PAY_TO_1), 1 ether);
         assertEq(registry.credits(PAY_TO_1), 0);
         assertEq(registry.credits(PAY_TO_2), 1 ether);
         vm.expectRevert(OwnerRegistry.NoCredit.selector);
@@ -163,7 +164,7 @@ contract OwnerRegistryBanTest is V2TestBase {
         _approve(merchant1, true);
         _approve(merchant2, true);
         _ban();
-        vm.expectRevert(OwnerRegistry.TransferFailed.selector);
+        vm.expectRevert("rejected");
         registry.claim(address(receiver));
         assertEq(registry.credits(address(receiver)), 1 ether);
     }
@@ -178,14 +179,14 @@ contract OwnerRegistryBanTest is V2TestBase {
         _ban();
         registry.claim(address(receiver));
         assertTrue(receiver.blocked());
-        assertEq(address(receiver).balance, 1 ether);
+        assertEq(token.balanceOf(address(receiver)), 1 ether);
     }
 
     function test_bannedOwnerCannotEnrollAgain() public {
         _readyReports(1 ether);
         _ban();
         vm.expectRevert(OwnerRegistry.AlreadyEnrolled.selector);
-        registry.enroll{value: 1 ether}(owner, "");
+        registry.enroll(owner, 1 ether, "");
     }
 
     function test_reportInactiveOwner() public {

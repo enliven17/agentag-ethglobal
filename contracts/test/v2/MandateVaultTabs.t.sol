@@ -22,7 +22,7 @@ contract ReenterTab {
         sig = s;
     }
 
-    receive() external payable {
+    function tokensReceived() external {
         try vault.closeTab(tab, 300_000, sig) {}
         catch (bytes memory reason) {
             blocked = bytes4(reason) == bytes4(keccak256("ReentrancyGuardReentrantCall()"));
@@ -37,6 +37,7 @@ contract MandateVaultTabsTest is V2TestBase {
     function setUp() public override {
         super.setUp();
         vault = new MandateVault(verifier, registry, 1 days);
+        token.approve(address(vault), type(uint256).max);
         registry.setVault(address(vault));
         _enroll(1e15);
         _merchant(merchant1, PAY_TO_1);
@@ -44,7 +45,7 @@ contract MandateVaultTabsTest is V2TestBase {
         _approve(merchant1, true);
         _approve(merchant2, true);
         _issue(merchant1, 5_000_000, 2 days);
-        vault.deposit{value: 10_000_000}(agent);
+        vault.deposit(agent, 10_000_000);
     }
 
     function test_openTabHappyPath() public {
@@ -94,7 +95,7 @@ contract MandateVaultTabsTest is V2TestBase {
     function test_closePaysMerchantAndRefundsRest() public {
         bytes32 id = _open(0, 1_000_000);
         vault.closeTab(id, 300_000, _voucher(id, 300_000));
-        assertEq(PAY_TO_1.balance, 300_000);
+        assertEq(token.balanceOf(PAY_TO_1), 300_000);
         assertEq(vault.balanceOf(agent), 9_700_000);
         assertEq(vault.mandateOf(agent).spent, 300_000);
         assertEq(registry.owners(owner).paidTabs, 1);
@@ -163,7 +164,7 @@ contract MandateVaultTabsTest is V2TestBase {
         bytes memory sig = _openSig(1, merchant1, 1, expiry);
         vm.expectRevert(OwnerRegistry.OwnerNotActive.selector);
         vault.openTab(agent, 1, merchant1, 1, expiry, sig);
-        assertEq(PAY_TO_1.balance, 300_000);
+        assertEq(token.balanceOf(PAY_TO_1), 300_000);
     }
 
     function test_refundAfterReissueDoesNotUnderflow() public {
@@ -187,7 +188,7 @@ contract MandateVaultTabsTest is V2TestBase {
         bytes32 id = _open(0, 500_000);
         vault.revoke(owner, agent, _sig(address(vault), Digests.REVOKE, owner, vault.nonces(owner), abi.encode(agent)));
         vault.closeTab(id, 300_000, _voucher(id, 300_000));
-        assertEq(PAY_TO_1.balance, 300_000);
+        assertEq(token.balanceOf(PAY_TO_1), 300_000);
     }
 
     function test_reentrantPayToCannotDoubleClose() public {
@@ -202,7 +203,7 @@ contract MandateVaultTabsTest is V2TestBase {
         receiver.configure(id, sig);
         vault.closeTab(id, 300_000, sig);
         assertTrue(receiver.blocked());
-        assertEq(address(receiver).balance, 300_000);
+        assertEq(token.balanceOf(address(receiver)), 300_000);
         assertEq(registry.owners(owner).paidTabs, 1);
     }
 
@@ -215,7 +216,7 @@ contract MandateVaultTabsTest is V2TestBase {
         uint64 expiry = uint64(block.timestamp + 1 hours);
         bytes32 id = vault.openTab(agent, 0, merchant, 1_000_000, expiry, _openSig(0, merchant, 1_000_000, expiry));
         bytes memory sig = _voucher(id, 300_000);
-        vm.expectRevert(MandateVault.TransferFailed.selector);
+        vm.expectRevert("rejected");
         vault.closeTab(id, 300_000, sig);
         assertFalse(vault.tabs(id).settled);
         assertEq(vault.balanceOf(agent), 9_000_000);
@@ -228,7 +229,7 @@ contract MandateVaultTabsTest is V2TestBase {
         bytes32 id = _open(0, 500_000);
         _approve(merchant1, false);
         vault.closeTab(id, 1, _voucher(id, 1));
-        assertEq(PAY_TO_1.balance, 1);
+        assertEq(token.balanceOf(PAY_TO_1), 1);
     }
 
     function test_openTabExpiredMandateIsInactive() public {
@@ -281,7 +282,14 @@ contract MandateVaultTabsTest is V2TestBase {
             cap,
             expiry,
             ids,
-            _sig(address(vault), Digests.ISSUE, owner, vault.nonces(owner), abi.encode(agent, NAME, cap, expiry, ids)),
+            session,
+            _sig(
+                address(vault),
+                Digests.ISSUE,
+                owner,
+                vault.nonces(owner),
+                abi.encode(agent, NAME, cap, expiry, ids, session)
+            ),
             vault.boundOwnerOf(agent) == bytes32(0)
                 ? _sig(address(vault), Digests.BIND_AGENT, agent, 0, abi.encode(owner))
                 : bytes("")
@@ -298,10 +306,10 @@ contract MandateVaultTabsTest is V2TestBase {
         view
         returns (bytes memory)
     {
-        return _sig(address(vault), Digests.OPEN_TAB, agent, nonce, abi.encode(merchant, amount, expiry));
+        return _sessionSig(address(vault), Digests.OPEN_TAB, agent, nonce, abi.encode(merchant, amount, expiry));
     }
 
     function _voucher(bytes32 id, uint128 amount) internal view returns (bytes memory) {
-        return _sig(address(vault), Digests.VOUCHER, agent, 0, abi.encode(id, amount));
+        return _sessionSig(address(vault), Digests.VOUCHER, agent, 0, abi.encode(id, amount));
     }
 }

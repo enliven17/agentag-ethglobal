@@ -83,8 +83,8 @@ contract OwnerRegistryTierTest is V2TestBase {
         (uint8 tier,,) = registry.tierOf(owner);
         assertEq(tier, 2);
         (bytes32 second,) = verifier.register("second", 0);
-        registry.enroll{value: registry.minBond()}(second, _sig(address(registry), Digests.ENROLL, second, 0, ""));
-        registry.topUp{value: registry.minBond() * 9}(second);
+        registry.enroll(second, registry.minBond(), _sig(address(registry), Digests.ENROLL, second, 0, ""));
+        registry.topUp(second, registry.minBond() * 9);
         _history(second);
         vm.warp(block.timestamp + registry.tier1Age());
         (tier,,) = registry.tierOf(second);
@@ -98,7 +98,7 @@ contract OwnerRegistryTierTest is V2TestBase {
         _ban();
         assertTrue(registry.nullifierBanned(NULLIFIER));
         (bytes32 second,) = verifier.register("second", 0);
-        registry.enroll{value: registry.minBond()}(second, _sig(address(registry), Digests.ENROLL, second, 0, ""));
+        registry.enroll(second, registry.minBond(), _sig(address(registry), Digests.ENROLL, second, 0, ""));
         _expectAttestRevert(second, NULLIFIER, OwnerRegistry.NullifierBanned.selector);
     }
 
@@ -106,7 +106,7 @@ contract OwnerRegistryTierTest is V2TestBase {
         _approveAttester(true);
         _attest(owner, NULLIFIER);
         (bytes32 second,) = verifier.register("second", 0);
-        registry.enroll{value: registry.minBond()}(second, _sig(address(registry), Digests.ENROLL, second, 0, ""));
+        registry.enroll(second, registry.minBond(), _sig(address(registry), Digests.ENROLL, second, 0, ""));
         _expectAttestRevert(second, NULLIFIER, OwnerRegistry.NullifierTaken.selector);
     }
 
@@ -128,7 +128,7 @@ contract OwnerRegistryTierTest is V2TestBase {
             _sig(address(registry), Digests.WITHDRAW_BOND, owner, registry.nonces(owner), abi.encode(PAY_TO_1))
         );
         (bytes32 second,) = verifier.register("second", 0);
-        registry.enroll{value: registry.minBond()}(second, _sig(address(registry), Digests.ENROLL, second, 0, ""));
+        registry.enroll(second, registry.minBond(), _sig(address(registry), Digests.ENROLL, second, 0, ""));
         _attest(second, NULLIFIER);
         assertEq(registry.nullifierOf(second), NULLIFIER);
     }

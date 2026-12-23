@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Digests} from "./Digests.sol";
 import {IPQVerifier} from "./IPQVerifier.sol";
 
 /// @notice Bonded owners, merchant reports and per-owner trust limits, authorized by ML-DSA.
 contract OwnerRegistry is ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
     enum Status {
         None,
         Active,
@@ -43,7 +47,7 @@ contract OwnerRegistry is ReentrancyGuard {
     }
 
     struct Merchant {
-        address payable payTo;
+        address payTo;
         bytes32 hostHash;
         uint128 bond;
         bool enrolled;
@@ -51,6 +55,8 @@ contract OwnerRegistry is ReentrancyGuard {
     }
 
     IPQVerifier public immutable verifier;
+    /// @notice Every bond and payment is in this token. It must move exactly the amount asked (USDC does).
+    IERC20 public immutable asset;
     bytes32 public immutable governorId;
     address public immutable deployer;
     uint128 public immutable minBond;
@@ -100,7 +106,6 @@ contract OwnerRegistry is ReentrancyGuard {
     error NullifierBanned();
     error NullifierTaken();
     error NoCredit();
-    error TransferFailed();
 
     event Enrolled(bytes32 indexed ownerId, uint128 bond);
     event StatusChanged(bytes32 indexed ownerId, Status status);
@@ -124,13 +129,14 @@ contract OwnerRegistry is ReentrancyGuard {
     event Attested(bytes32 indexed attesterId, bytes32 indexed ownerId, bytes32 indexed nullifier);
     event NullifierMarkedBanned(bytes32 indexed nullifier);
 
-    constructor(IPQVerifier verifier_, bytes32 governorId_, Config memory cfg) {
+    constructor(IPQVerifier verifier_, bytes32 governorId_, Config memory cfg, IERC20 asset_) {
         if (
-            address(verifier_) == address(0) || governorId_ == bytes32(0) || cfg.minBond == 0 || cfg.merchantBond == 0
-                || cfg.banThreshold == 0
+            address(verifier_) == address(0) || address(asset_).code.length == 0 || governorId_ == bytes32(0)
+                || cfg.minBond == 0 || cfg.merchantBond == 0 || cfg.banThreshold == 0
         ) revert InvalidConfig();
         if (!verifier_.isRegistered(governorId_)) revert KeyNotRegistered();
         verifier = verifier_;
+        asset = asset_;
         governorId = governorId_;
         deployer = msg.sender;
         minBond = cfg.minBond;
@@ -180,26 +186,28 @@ contract OwnerRegistry is ReentrancyGuard {
         return _reporters[ownerId];
     }
 
-    function enroll(bytes32 ownerId, bytes calldata sig) external payable {
+    function enroll(bytes32 ownerId, uint128 bond, bytes calldata sig) external nonReentrant {
         if (_owners[ownerId].status != Status.None) revert AlreadyEnrolled();
-        if (msg.value < minBond) revert BondTooLow();
+        if (bond < minBond) revert BondTooLow();
         if (!verifier.isRegistered(ownerId)) revert KeyNotRegistered();
         _verify(Digests.ENROLL, ownerId, 0, "", sig);
         Owner storage o = _owners[ownerId];
-        o.bond = _asBond(msg.value);
+        o.bond = bond;
         o.joinedAt = uint64(block.timestamp);
         _status(ownerId, Status.Active);
-        emit Enrolled(ownerId, o.bond);
+        emit Enrolled(ownerId, bond);
+        asset.safeTransferFrom(msg.sender, address(this), bond);
     }
 
-    function topUp(bytes32 ownerId) external payable {
+    function topUp(bytes32 ownerId, uint128 amount) external nonReentrant {
         Owner storage o = _owners[ownerId];
         if (o.status == Status.None || o.status == Status.Banned || o.status == Status.Withdrawn) {
             revert WrongStatus(o.status);
         }
-        if (msg.value == 0) revert BondTooLow();
-        o.bond = _asBond(uint256(o.bond) + msg.value);
-        emit BondToppedUp(ownerId, _asBond(msg.value));
+        if (amount == 0) revert BondTooLow();
+        o.bond = _asBond(uint256(o.bond) + amount);
+        emit BondToppedUp(ownerId, amount);
+        asset.safeTransferFrom(msg.sender, address(this), amount);
     }
 
     function requestUnbond(bytes32 ownerId, bytes calldata sig) external {
@@ -212,7 +220,7 @@ contract OwnerRegistry is ReentrancyGuard {
         emit UnbondRequested(ownerId, o.unbondAt);
     }
 
-    function withdrawBond(bytes32 ownerId, address payable to, bytes calldata sig) external nonReentrant {
+    function withdrawBond(bytes32 ownerId, address to, bytes calldata sig) external nonReentrant {
         Owner storage o = _owners[ownerId];
         if (o.status != Status.Unbonding) revert WrongStatus(o.status);
         if (block.timestamp < o.unbondAt) revert TooEarly();
@@ -222,22 +230,22 @@ contract OwnerRegistry is ReentrancyGuard {
         o.bond = 0;
         _status(ownerId, Status.Withdrawn);
         emit BondWithdrawn(ownerId, to, amount);
-        (bool sent,) = to.call{value: amount}("");
-        if (!sent) revert TransferFailed();
+        asset.safeTransfer(to, amount);
     }
 
-    function enrollMerchant(bytes32 merchantId, address payable payTo, bytes32 hostHash, bytes calldata sig)
+    function enrollMerchant(bytes32 merchantId, address payTo, bytes32 hostHash, uint128 bond, bytes calldata sig)
         external
-        payable
+        nonReentrant
     {
         if (_merchants[merchantId].enrolled) revert AlreadyEnrolled();
-        if (msg.value < merchantBond) revert BondTooLow();
+        if (bond < merchantBond) revert BondTooLow();
         if (payTo == address(0)) revert InvalidPayTo();
         if (!verifier.isRegistered(merchantId)) revert KeyNotRegistered();
         _verify(Digests.MERCHANT_ENROLL, merchantId, 0, abi.encode(payTo, hostHash), sig);
-        _merchants[merchantId] = Merchant(payTo, hostHash, _asBond(msg.value), true, false);
-        emit MerchantEnrolled(merchantId, payTo, hostHash, uint128(msg.value));
+        _merchants[merchantId] = Merchant(payTo, hostHash, bond, true, false);
+        emit MerchantEnrolled(merchantId, payTo, hostHash, bond);
         emit MerchantChanged(merchantId, false);
+        asset.safeTransferFrom(msg.sender, address(this), bond);
     }
 
     function approveMerchant(bytes32 merchantId, bool active, bytes calldata governorSig) external {
@@ -252,7 +260,7 @@ contract OwnerRegistry is ReentrancyGuard {
         return m.enrolled && m.active && m.bond >= merchantBond;
     }
 
-    function merchantPayTo(bytes32 merchantId) external view returns (address payable) {
+    function merchantPayTo(bytes32 merchantId) external view returns (address) {
         if (!isActiveMerchant(merchantId)) revert MerchantInactive();
         return _merchants[merchantId].payTo;
     }
@@ -325,8 +333,7 @@ contract OwnerRegistry is ReentrancyGuard {
         if (amount == 0) revert NoCredit();
         credits[payTo] = 0;
         emit Claimed(payTo, amount);
-        (bool sent,) = payTo.call{value: amount}("");
-        if (!sent) revert TransferFailed();
+        asset.safeTransfer(payTo, amount);
     }
 
     function tierOf(bytes32 ownerId) public view returns (uint8 tier, uint128 dailyLimit, uint128 spentToday) {

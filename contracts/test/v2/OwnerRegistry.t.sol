@@ -6,8 +6,8 @@ import {Digests} from "../../src/v2/Digests.sol";
 import {OwnerRegistry} from "../../src/v2/OwnerRegistry.sol";
 
 contract RejectCredit {
-    receive() external payable {
-        revert();
+    function tokensReceived() external pure {
+        revert("rejected");
     }
 }
 
@@ -19,7 +19,7 @@ contract ReenterCredit {
         registry = registry_;
     }
 
-    receive() external payable {
+    function tokensReceived() external {
         try registry.claim(address(this)) {}
         catch {
             blocked = true;
@@ -31,11 +31,11 @@ contract OwnerRegistryTest is V2TestBase {
     function test_enrollNeedsRegisteredKeyBondAndSignature() public {
         bytes32 unknown = keccak256("unknown");
         vm.expectRevert(OwnerRegistry.KeyNotRegistered.selector);
-        registry.enroll{value: 1 ether}(unknown, "");
+        registry.enroll(unknown, 1 ether, "");
         vm.expectRevert(OwnerRegistry.BondTooLow.selector);
-        registry.enroll{value: 1}(owner, "");
+        registry.enroll(owner, 1, "");
         vm.expectRevert(OwnerRegistry.BadSignature.selector);
-        registry.enroll{value: 1 ether}(owner, "bad");
+        registry.enroll(owner, 1 ether, "bad");
         _enroll(1 ether);
         OwnerRegistry.Owner memory o = registry.owners(owner);
         assertEq(uint256(o.status), uint256(OwnerRegistry.Status.Active));
@@ -47,16 +47,18 @@ contract OwnerRegistryTest is V2TestBase {
 
     function test_enrollHappyPathByRelayer() public {
         bytes memory sig = _sig(address(registry), Digests.ENROLL, owner, 0, "");
-        vm.deal(address(0xBEEF), 2 ether);
+        token.mint(address(0xBEEF), 2 ether);
         vm.prank(address(0xBEEF));
-        registry.enroll{value: 2 ether}(owner, sig);
+        token.approve(address(registry), type(uint256).max);
+        vm.prank(address(0xBEEF));
+        registry.enroll(owner, 2 ether, sig);
         assertEq(registry.bondOf(owner), 2 ether);
     }
 
     function test_cannotEnrollTwice() public {
         _enroll(1 ether);
         vm.expectRevert(OwnerRegistry.AlreadyEnrolled.selector);
-        registry.enroll{value: 1 ether}(owner, "");
+        registry.enroll(owner, 1 ether, "");
     }
 
     function test_unbondThenWithdrawAfterDelay() public {
@@ -70,7 +72,7 @@ contract OwnerRegistryTest is V2TestBase {
         registry.withdrawBond(owner, payable(PAY_TO_1), sig);
         vm.warp(unbondAt);
         registry.withdrawBond(owner, payable(PAY_TO_1), sig);
-        assertEq(PAY_TO_1.balance, 1 ether);
+        assertEq(token.balanceOf(PAY_TO_1), 1 ether);
         assertEq(registry.bondOf(owner), 0);
         assertEq(uint256(registry.statusOf(owner)), uint256(OwnerRegistry.Status.Withdrawn));
     }
@@ -86,17 +88,17 @@ contract OwnerRegistryTest is V2TestBase {
 
     function test_topUpAddsBond() public {
         _enroll(registry.minBond());
-        registry.topUp{value: 123}(owner);
+        registry.topUp(owner, 123);
         assertEq(registry.bondOf(owner), registry.minBond() + 123);
     }
 
     function test_topUpRejectsUnknownAndBannedOwner() public {
         vm.expectRevert(abi.encodeWithSelector(OwnerRegistry.WrongStatus.selector, OwnerRegistry.Status.None));
-        registry.topUp{value: 1}(owner);
+        registry.topUp(owner, 1);
         _readyReports(1 ether);
         _ban();
         vm.expectRevert(abi.encodeWithSelector(OwnerRegistry.WrongStatus.selector, OwnerRegistry.Status.Banned));
-        registry.topUp{value: 1}(owner);
+        registry.topUp(owner, 1);
     }
 
     function test_merchantInactiveUntilGovernorApproves() public {
@@ -137,14 +139,14 @@ contract OwnerRegistryTest is V2TestBase {
 
     function test_merchantEnrollmentRejectsInvalidInputs() public {
         vm.expectRevert(OwnerRegistry.BondTooLow.selector);
-        registry.enrollMerchant{value: 1}(merchant1, payable(PAY_TO_1), HOST, "");
+        registry.enrollMerchant(merchant1, payable(PAY_TO_1), HOST, 1, "");
         vm.expectRevert(OwnerRegistry.BadSignature.selector);
-        registry.enrollMerchant{value: 1 ether}(merchant1, payable(PAY_TO_1), HOST, "bad");
+        registry.enrollMerchant(merchant1, payable(PAY_TO_1), HOST, 1 ether, "bad");
         vm.expectRevert(OwnerRegistry.InvalidPayTo.selector);
-        registry.enrollMerchant{value: 1 ether}(merchant1, payable(address(0)), HOST, "");
+        registry.enrollMerchant(merchant1, payable(address(0)), HOST, 1 ether, "");
         _merchant(merchant1, PAY_TO_1);
         vm.expectRevert(OwnerRegistry.AlreadyEnrolled.selector);
-        registry.enrollMerchant{value: 1 ether}(merchant1, payable(PAY_TO_1), HOST, "");
+        registry.enrollMerchant(merchant1, payable(PAY_TO_1), HOST, 1 ether, "");
     }
 
     function test_setVaultOnceByDeployer() public {
@@ -159,7 +161,7 @@ contract OwnerRegistryTest is V2TestBase {
 
     function test_governorMustBeRegistered() public {
         vm.expectRevert(OwnerRegistry.KeyNotRegistered.selector);
-        new OwnerRegistry(verifier, keccak256("unknown"), _config());
+        new OwnerRegistry(verifier, keccak256("unknown"), _config(), token);
     }
 
     function test_withdrawFailurePreservesBond() public {
@@ -170,7 +172,7 @@ contract OwnerRegistryTest is V2TestBase {
         bytes memory sig = _sig(
             address(registry), Digests.WITHDRAW_BOND, owner, registry.nonces(owner), abi.encode(address(receiver))
         );
-        vm.expectRevert(OwnerRegistry.TransferFailed.selector);
+        vm.expectRevert("rejected");
         registry.withdrawBond(owner, payable(address(receiver)), sig);
         assertEq(registry.bondOf(owner), 1 ether);
         assertEq(registry.nonces(owner), 1);
