@@ -46,7 +46,7 @@ for (const step of STEPS) {
     finalize: () => `no appeal: ${b.status}, ${b.slashed} ${net.symbol} bond slashed to the reporters (${b.tx})`,
     retry: () => `the banned owner's agent pays: ${b.status === 403 ? `refused, ${(b.checks as { id: string; ok: boolean }[]).filter((c) => !c.ok).map((c) => c.id).join(', ')}` : `NOT refused (${b.status})`}`,
     fresh: () => `a new agent of the same owner: ${b.refused ? `the vault refuses its mandate, ${b.refused}` : 'NOT refused'}`,
-    newOwner: () => `a new owner starts over: bond ${b.bond} ETH, tier ${b.tier}, ${b.dailyLimit} ${net.symbol} a day (${b.tx})`,
+    newOwner: () => `a new owner starts over: bond ${b.bond} ${net.symbol}, tier ${b.tier}, ${b.dailyLimit} ${net.symbol} a day (${b.tx})`,
   }
   console.log(`${step.padEnd(9)} ${line[step]()}`)
 }

@@ -13,7 +13,7 @@ Written 23 December 2026. Work happens on the `feat/avalanche` branch; `main` an
 - **A ban counts everywhere.** An owner's key id is the same on every chain, so the merchant asks every registry it knows, and a ban on one refuses the owner on all. Without this, moving chains would erase a ban.
 - Deploy to Avalanche Fuji (43113) and run the lab there.
 
-**Status, 23 December:** code and tests done, rehearsed on a fork of Fuji. Waiting for test AVAX.
+**Status: done on testnet, 23 December 2026.** All three conditions below were met from a local merchant. The live merchant doesn't have it yet.
 
 Done when: the full lab passes on Fuji, Base still passes, and an owner banned on one chain is refused on the other.
 
@@ -57,7 +57,6 @@ Only after an independent audit of the contracts and the ML-DSA library, managed
 
 | For | What |
 | --- | --- |
-| Phase 1 | Test AVAX for the relayer on Fuji |
 | Phase 2 | Test USDC on Fuji (Circle's faucet) |
 | Phase 3 | Yes or no to the signature change |
 | Phase 5 | Conversations with merchants, and the grant application |

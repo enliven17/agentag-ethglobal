@@ -136,6 +136,13 @@ Live on **Base Sepolia**, because Sepolia L1 now prices contract code too high f
 
 Gas, measured: an ML-DSA-87 verification costs 5.4M, and registering a key takes three transactions of up to 9.7M (sent in one block). 129 contract tests pass, including a real ML-DSA-87 signature from `@noble/post-quantum` and a TypeScript/Solidity digest cross-check for all 17 actions. Core has 54 tests (verifyAgentV2, the tab scheme, request signatures) and the merchant 11, which run the real client and signatures against a fake vault: lost responses, racing calls, closed and expired tabs, refusals.
 
+**More than one chain.** v2 also runs on Avalanche Fuji. One merchant takes payment on every chain it is set up on, and each agent pays from the chain its vault is on. A ban counts everywhere: an owner's key id is the same on every chain, so the merchant asks all the registries it knows, and refuses when one can't be read. On 23 December 2026, from a local merchant:
+
+- The full lab ran on Fuji: [tab](https://testnet.snowtrace.io/tx/0x8e7ba7926d4aefb41187f7f715a5d549043cb35d31be9d64a68445ab74f54596), [ban and slash](https://testnet.snowtrace.io/tx/0x899ea798798e4878a283fe98e33bb863fdf67134e5c0f7cba3b4ba8193178697). The whole run is in [docs/v2-demo-run-43113.json](docs/v2-demo-run-43113.json).
+- An owner in good standing on Base was [reported twice on Fuji](https://testnet.snowtrace.io/tx/0xae2bfd38b3bd9e3b542db35b981fd90e5992224f8c557fe85a8fd3c88359c3f7). Its agent had just paid on Base; the next payment there was refused.
+
+What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
+
 Not done, on purpose or for now:
 - v1 is not retired. The plan's cutover step (deleting AgentMandate and the HCS record) is skipped, because the demo and the video run on v1.
 - The attester is a dev role: no real proof-of-personhood is wired in.
@@ -263,6 +270,9 @@ Agents send `x-agent-name`, `x-agent-ts`, `x-agent-sig`, `x-agent-pq-key` and `x
 | MLDSAVerifier (v2 adapter, ML-DSA-87) | Base Sepolia | `0x4974927d9f01364aa83cdf3efd4c86f490d0acfa` |
 | OwnerRegistry (v2) | Base Sepolia | `0xfd89108dd7dde89ecbb4b85b86a5b869a39f4b5a` |
 | MandateVault (v2) | Base Sepolia | `0x9d9aa785501f2b01d60fba251f50d38261d40105` |
+| MLDSAVerifier (v2 adapter, ML-DSA-87) | Avalanche Fuji | `0x0ca4742a35d95fe25de464af5bab4d35cde3bc7c` |
+| OwnerRegistry (v2) | Avalanche Fuji | `0xe2d13a7e205aad9138d848aedce32ee3fb61fe74` |
+| MandateVault (v2) | Avalanche Fuji | `0xde219690b07a52c543706674970ea35cd538aca2` |
 | UniversalResolverV2 | Sepolia | `0x5d25c1d6acbb71b7a28aa7899618a3412a8303e3` |
 | ETHRegistrar (ENSv2) | Sepolia | `0xabe76f6c8dfced81aa5a2bb8034202a7136b94ca` |
 | ERC-8004 IdentityRegistry | Sepolia, Hedera | `0x8004A818BFB912233c491871b3d84c89A494BD9e` (shop.agentag.eth is #11989) |

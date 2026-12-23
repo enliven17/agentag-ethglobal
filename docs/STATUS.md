@@ -6,7 +6,7 @@ Last updated: 23 December 2026. Keep this file short and current: update it when
 
 A complete testnet demo, built for ETHGlobal; the hackathon is over. v1 and v2 are both deployed. v2 is being made multichain on the `feat/avalanche` branch, following [ROADMAP.md](ROADMAP.md); `main` and the live services don't have it yet.
 
-**Phase 1 so far:** the code serves several chains, and a ban on one refuses the owner on all. The Fuji deployment and the pay, report, ban and slash sequence passed on a local fork, and the real Fuji node accepted a genuine ML-DSA-87 signature and rejected a tampered one in a read-only call. **Next:** test AVAX for the relayer, then `pnpm v2:deploy --chain 43113` and a lab run there. The v2 lab and create pages already have a chain choice, which appears once the merchant reports more than one chain; the `/v2` overview and the docs page still describe Base Sepolia only.
+**Phase 1 is done on testnet:** v2 is deployed on Fuji, the full lab passed there from a local merchant, Base still works, and an owner reported on Fuji was refused on Base. **Next:** merge to `main`; then add the five `V2_43113_*` variables to the merchant's Vercel project and deploy it, which turns the chain choice on in the v2 lab and create pages. The `/v2` overview and the docs page still describe Base Sepolia only.
 
 - Site: https://agentag-eth.vercel.app (v2 at `/v2`, `/v2/lab`, `/v2/create`)
 - Merchant: https://agentag-merchant.vercel.app (v2 under `/v2`)
@@ -20,8 +20,12 @@ A complete testnet demo, built for ETHGlobal; the hackathon is over. v1 and v2 a
 | MLDSAVerifier | Base Sepolia `0x4974927d9f01364aa83cdf3efd4c86f490d0acfa` |
 | OwnerRegistry | Base Sepolia `0xfd89108dd7dde89ecbb4b85b86a5b869a39f4b5a` |
 | MandateVault | Base Sepolia `0x9d9aa785501f2b01d60fba251f50d38261d40105` |
+| v2 demo agent on Fuji | `avax.agentag.eth`, owner at tier 0 (two new tabs a day); mandate expires 21 February 2027 |
+| MLDSAVerifier | Avalanche Fuji `0x0ca4742a35d95fe25de464af5bab4d35cde3bc7c` |
+| OwnerRegistry | Avalanche Fuji `0xe2d13a7e205aad9138d848aedce32ee3fb61fe74` |
+| MandateVault | Avalanche Fuji `0xde219690b07a52c543706674970ea35cd538aca2` |
 
-Every other address is in the README under Deployments. An earlier v2 registry (`0xe2d1…fe74`) and vault (`0xde21…aca2`) are retired. One relayer pays all gas, bonds and deposits on Sepolia and Base Sepolia, so check its balance first when live flows start failing.
+Every other address is in the README under Deployments. On **Base**, `0xe2d1…fe74` and `0xde21…aca2` are retired contracts from an earlier v2; on Fuji the same addresses are the current ones (same deployer, same nonces). One relayer pays all gas, bonds and deposits on Sepolia, Base Sepolia and Fuji, so check its balance first when live flows start failing.
 
 ## Not verified
 

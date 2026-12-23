@@ -1,0 +1,136 @@
+{
+  "at": "2026-12-23T10:16:36.088Z",
+  "chain": "Avalanche Fuji",
+  "merchant": "http://localhost:4021",
+  "steps": {
+    "start": {
+      "id": "v28eb5a7fc4539",
+      "owner": "mallory-v28eb5a7fc4539.agentag.eth",
+      "ownerId": "0xc447601ad1d898d28dad3bd8cddb67423da821cf39503ebdeba427c5740c321a",
+      "agent": "bot.mallory-v28eb5a7fc4539.agentag.eth",
+      "agentId": "0x49dba35205b5eb12e7a96a5652769fdef9a58521b5b8086684e653b5fb789f94",
+      "bond": "0.01",
+      "chain": "Avalanche Fuji",
+      "symbol": "AVAX",
+      "enrollTx": "https://testnet.snowtrace.io/tx/0xea0c823220cddff18a76490b8fb118f42265c5138062ac0c1a0f0fafd79625af",
+      "issueTx": "https://testnet.snowtrace.io/tx/0x35aa37db1f8f9338d36b2779a870befbc9d0419429e750a7cb315e9eab4b3129"
+    },
+    "pay": {
+      "status": 200,
+      "paid": true,
+      "tx": "https://testnet.snowtrace.io/tx/0x8e7ba7926d4aefb41187f7f715a5d549043cb35d31be9d64a68445ab74f54596",
+      "checks": null
+    },
+    "report": {
+      "reports": [
+        "https://testnet.snowtrace.io/tx/0x17313229e661fcdd0b91db59f6a21966ce75f63e42b4c6e0efae0a793c685a1c",
+        "https://testnet.snowtrace.io/tx/0x2f82d38d6bb0e88e4dd6d73cafc394af2e9135a5418a262ec762edaeb2d7d994"
+      ],
+      "status": "PendingBan",
+      "banAt": 1798020960,
+      "challengeWindow": 120
+    },
+    "finalize": {
+      "tx": "https://testnet.snowtrace.io/tx/0x899ea798798e4878a283fe98e33bb863fdf67134e5c0f7cba3b4ba8193178697",
+      "status": "Banned",
+      "slashed": "0.01",
+      "payouts": [
+        {
+          "event": "Credited",
+          "ownerId": "0xc447601ad1d898d28dad3bd8cddb67423da821cf39503ebdeba427c5740c321a",
+          "payTo": "0x23dAF11eD83A69456F2Ed7B597940261e29Ea331",
+          "amount": "5000000000000000"
+        },
+        {
+          "event": "Credited",
+          "ownerId": "0xc447601ad1d898d28dad3bd8cddb67423da821cf39503ebdeba427c5740c321a",
+          "payTo": "0x23dAF11eD83A69456F2Ed7B597940261e29Ea331",
+          "amount": "5000000000000000"
+        },
+        {
+          "event": "Slashed",
+          "ownerId": "0xc447601ad1d898d28dad3bd8cddb67423da821cf39503ebdeba427c5740c321a",
+          "amount": "10000000000000000"
+        }
+      ],
+      "claimTx": "https://testnet.snowtrace.io/tx/0x798190257f850ef373eeba1a6400ef5d842aa71a2d526c7ad3c25017b555b00c"
+    },
+    "retry": {
+      "status": 403,
+      "paid": false,
+      "tx": null,
+      "error": "agent is not allowed to pay this merchant",
+      "checks": [
+        {
+          "id": "name",
+          "ok": true,
+          "label": "Name publishes a post-quantum key and a vault",
+          "detail": "ml-dsa-87:0x49dba35205b5eb12e7a96a5652769fdef9a58521b5b8086684e653b5fb789f94"
+        },
+        {
+          "id": "key",
+          "ok": true,
+          "label": "ML-DSA-87 key is registered on-chain",
+          "detail": "0x49dba352…"
+        },
+        {
+          "id": "vault",
+          "ok": true,
+          "label": "Its vault is the one this merchant trusts",
+          "detail": "eip155:43113:0xde219690b07a52c543706674970ea35cd538aca2"
+        },
+        {
+          "id": "binding",
+          "ok": true,
+          "label": "The owner who signed the mandate vouches for this name"
+        },
+        {
+          "id": "mandate",
+          "ok": true,
+          "label": "Mandate is active",
+          "detail": "2026-12-24T10:13:04.000Z"
+        },
+        {
+          "id": "merchant",
+          "ok": true,
+          "label": "This merchant is on the mandate"
+        },
+        {
+          "id": "budget",
+          "ok": true,
+          "label": "Cap and vault balance cover the payment",
+          "detail": "0.0009 AVAX left of the cap, 0.0001 AVAX in the vault"
+        },
+        {
+          "id": "owner",
+          "ok": false,
+          "label": "Owner is bonded and in good standing",
+          "detail": "Banned, bond 0 AVAX"
+        },
+        {
+          "id": "tier",
+          "ok": false,
+          "label": "Within the owner's daily trust limit",
+          "detail": "tier 0, 0 AVAX left today"
+        },
+        {
+          "id": "elsewhere",
+          "ok": true,
+          "label": "Owner is not banned on another chain",
+          "detail": "Base Sepolia"
+        }
+      ]
+    },
+    "fresh": {
+      "agentId": "0xf37e076f21e0dd5d5e4113a46eb51717a5eea9332e218b524e5f22c158ee7335",
+      "refused": "OwnerNotActive"
+    },
+    "newOwner": {
+      "ownerId": "0x91555bc3095474f92beaf40714c1aec7793dd398fa23e6a63f961db0b5e815c2",
+      "tx": "https://testnet.snowtrace.io/tx/0x159b8b8b575f2c37eefb28ca7e3c1a3ad2c21ee6cb4c64750c34ec211f1c0355",
+      "bond": "0.01",
+      "tier": 0,
+      "dailyLimit": "0.0002"
+    }
+  }
+}
