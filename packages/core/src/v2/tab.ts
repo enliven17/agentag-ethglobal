@@ -32,7 +32,8 @@ export const memoryTabStore = (): TabStore => {
   return { get: (k) => m.get(k.toLowerCase()), set: (k, t) => void m.set(k.toLowerCase(), t), delete: (k) => void m.delete(k.toLowerCase()) }
 }
 
-export const tabKey = (agentId: Hex, merchantId: Hex) => `${agentId}:${merchantId}`
+// the vault is part of the key: the same agent and merchant may hold a tab on each chain
+export const tabKey = (agentId: Hex, at: { chainId: number; vault: Address; merchantId: Hex }) => `${agentId}:${at.chainId}:${at.vault}:${at.merchantId}`
 
 const randomNonce = () => {
   const b = crypto.getRandomValues(new Uint8Array(16))
@@ -50,7 +51,7 @@ export function payTab(keys: { secretKey: Uint8Array; keyId: Hex }, req: TabRequ
   const price = BigInt(req.amount)
   const extra = req.extra
   const agentId = keys.keyId
-  const key = tabKey(agentId, extra.merchantId)
+  const key = tabKey(agentId, extra)
   let tab = store.get(key)
   if (!tab || tab.expiry - now <= 60 || tab.cumulative + price > tab.amount) {
     const tabNonce = randomNonce()

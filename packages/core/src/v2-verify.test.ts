@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { namehash, type Hex, type PublicClient } from 'viem'
-import { checkRequest, pqKeys, signRequest, verifyAgentV2, vaultRecord, type VerifyV2Input } from './v2/index.ts'
+import { checkRequest, deploymentsFromEnv, pqKeys, signRequest, verifyAgentV2, vaultRecord, type VerifyV2Input } from './v2/index.ts'
 
 const registry = '0x00000000000000000000000000000000000000a1'
 const vault = '0x00000000000000000000000000000000000000a2'
@@ -92,4 +92,38 @@ test('request signatures: good, stale, wrong key, tampered path', () => {
   assert.equal(checkRequest({ ...hdr, sig: undefined }, 'GET', '/v2/signal', agent.keyId, NOW).status, 401)
   assert.equal(checkRequest(hdr, 'GET', '/v2/signal', ownerId, NOW).status, 403)
   assert.equal(checkRequest(hdr, 'GET', '/v2/other', agent.keyId, NOW).status, 403)
+})
+
+// ---- more than one chain ----
+
+const fuji = { chainId: 43113, verifier, registry, vault } as const
+const elsewhere = (status: number | 'down') => [{ deployment: fuji, pub: { readContract: async (a: { functionName: string }) => {
+  if (status === 'down') throw new Error('unreachable')
+  return clients(world({ status })).pq.readContract(a as never)
+} } as unknown as PublicClient }]
+
+test('an owner banned, or about to be, on another chain is refused here', async () => {
+  for (const status of [3, 4, 5]) {
+    const v = await run(world(), { elsewhere: elsewhere(status) })
+    assert.equal(check(v, 'owner'), true)
+    assert.equal(check(v, 'elsewhere'), false)
+    assert.equal(v.allowed, false)
+  }
+})
+
+test('never having enrolled on the other chain is fine', async () => {
+  for (const status of [0, 1]) assert.equal((await run(world(), { elsewhere: elsewhere(status) })).allowed, true)
+})
+
+test('an unreachable registry fails the check: a ban there cannot be ruled out', async () => {
+  const c = (await run(world(), { elsewhere: elsewhere('down') })).checks.find((x) => x.id === 'elsewhere')
+  assert.equal(c?.ok, false)
+  assert.match(c?.detail ?? '', /Avalanche Fuji: registry unreachable/)
+})
+
+test('deployments from env: Base keeps its plain names, other chains carry their id, partial ones are ignored', () => {
+  const base = { V2_VERIFIER: '0x1', V2_REGISTRY: '0x2', V2_VAULT: '0x3' }
+  assert.deepEqual(deploymentsFromEnv(base).map((d) => d.chainId), [84532])
+  assert.deepEqual(deploymentsFromEnv({ ...base, V2_43113_VAULT: '0x6' }).map((d) => d.chainId), [84532])
+  assert.deepEqual(deploymentsFromEnv({ ...base, V2_43113_VERIFIER: '0x4', V2_43113_REGISTRY: '0x5', V2_43113_VAULT: '0x6' }).map((d) => [d.chainId, d.vault]), [[84532, '0x3'], [43113, '0x6']])
 })

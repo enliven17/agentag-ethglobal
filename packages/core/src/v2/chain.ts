@@ -3,37 +3,24 @@
 // consecutive nonces, so registering a key's three parts takes one block, not three.
 import { createPublicClient, createWalletClient, http, type Abi, type Address, type Hex, type PublicClient, type TransactionReceipt } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { baseSepolia } from 'viem/chains'
 import { mandateVaultAbi, ownerRegistryAbi, pqVerifierAbi } from './abi.ts'
 import { actionDigest, fieldsFor } from './digests.ts'
+import { DEFAULT_CHAIN, networkOf, type Deployment } from './networks.ts'
 import { keyIdOf } from './pq.ts'
 
 export type PqCall = { address: Address; abi: Abi; functionName: string; args: readonly unknown[]; value?: bigint; gas?: bigint }
-export type Deployment = { chainId: number; verifier: Address; registry: Address; vault: Address }
 export type Signer = (digest: Hex) => Hex | Promise<Hex>
-
-export const EXPLORER: Record<number, string> = { 84532: 'https://sepolia.basescan.org', 11155111: 'https://sepolia.etherscan.io' }
-export const txUrl = (chainId: number, hash: string) => `${EXPLORER[chainId] ?? ''}/tx/${hash}`
-
-export function deploymentFromEnv(env: Record<string, string | undefined> = process.env): Deployment | null {
-  const { V2_VERIFIER, V2_REGISTRY, V2_VAULT } = env
-  if (!V2_VERIFIER || !V2_REGISTRY || !V2_VAULT) return null
-  return { chainId: Number(env.PQ_CHAIN_ID ?? baseSepolia.id), verifier: V2_VERIFIER as Address, registry: V2_REGISTRY as Address, vault: V2_VAULT as Address }
-}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-// sepolia.base.org is load balanced: a transaction sent to one node was sometimes never
-// propagated, and nodes disagree on the pending nonce. PublicNode has been consistent.
-export const PQ_RPC = 'https://base-sepolia-rpc.publicnode.com'
-
 export type NonceStore = { get(): Promise<number>; set(n: number): Promise<void> }
 
-export function createPqChain(opts: { privateKey: Hex; rpcUrl?: string; lock?: <T>(fn: () => Promise<T>) => Promise<T>; nonces?: NonceStore }) {
+export function createPqChain(opts: { privateKey: Hex; chainId?: number; rpcUrl?: string; lock?: <T>(fn: () => Promise<T>) => Promise<T>; nonces?: NonceStore }) {
   const account = privateKeyToAccount(opts.privateKey)
-  const transport = http(opts.rpcUrl || PQ_RPC, { timeout: 60_000, retryCount: 3 })
-  const pub = createPublicClient({ chain: baseSepolia, transport }) as PublicClient
-  const wallet = createWalletClient({ chain: baseSepolia, transport, account })
+  const network = networkOf(opts.chainId ?? DEFAULT_CHAIN)
+  const transport = http(opts.rpcUrl || network.rpc, { timeout: 60_000, retryCount: 3 })
+  const pub = createPublicClient({ chain: network.chain, transport }) as PublicClient
+  const wallet = createWalletClient({ chain: network.chain, transport, account })
   // without a shared lock (one process), a promise chain keeps nonces in order
   let queue: Promise<unknown> = Promise.resolve()
   const lock = opts.lock ?? (<T>(fn: () => Promise<T>) => {
@@ -72,7 +59,7 @@ export function createPqChain(opts: { privateKey: Hex; rpcUrl?: string; lock?: <
         for (const [i, call] of calls.entries()) {
           for (let attempt = 0; ; attempt++) {
             try {
-              sent.push(await wallet.writeContract({ ...call, account, chain: baseSepolia, gas: gas[i], nonce: n } as never))
+              sent.push(await wallet.writeContract({ ...call, account, chain: network.chain, gas: gas[i], nonce: n } as never))
               n++
               break
             } catch (e) {
@@ -116,13 +103,14 @@ export function createPqChain(opts: { privateKey: Hex; rpcUrl?: string; lock?: <
       if (!known) missing.push(k)
     }
     const calls = missing.flatMap((k) => [0n, 1n, 2n].map((part): PqCall => ({ address: d.verifier, abi: pqVerifierAbi as Abi, functionName: 'register', args: [toHexBytes(k), part], gas: 12_000_000n })))
-    // Base Sepolia blocks fit a few 10M-gas calls each; send in rounds of six
+    // a part takes up to 10M gas, more than half of what a smaller chain's block holds, but unmined
+    // calls simply wait for the next block; rounds of six keep the queue short
     const receipts: TransactionReceipt[] = []
     for (let i = 0; i < calls.length; i += 6) receipts.push(...(await send(calls.slice(i, i + 6))))
     return receipts
   }
 
-  return { account, pub, wallet, send, refusal, registerKeys }
+  return { network, account, pub, wallet, send, refusal, registerKeys }
 }
 export type PqChain = ReturnType<typeof createPqChain>
 

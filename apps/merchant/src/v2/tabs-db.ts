@@ -4,19 +4,26 @@
 import type { Hex } from 'viem'
 import { migrate, retry, sql } from '../db.ts'
 
-export type TabRow = { tabId: Hex; agentId: Hex; merchantId: Hex; amount: bigint; expiry: number; openTx: string | null; cumulative: bigint; voucherSig: Hex | null; closeTx: string | null }
+export type TabRow = { tabId: Hex; chainId: number; agentId: Hex; merchantId: Hex; amount: bigint; expiry: number; openTx: string | null; cumulative: bigint; voucherSig: Hex | null; closeTx: string | null }
 
 const memory = new Map<string, TabRow>()
 let ready: Promise<unknown> | null = null
 async function table() {
   await migrate()
-  ready ??= sql!`create table if not exists v2_tabs (tab_id text primary key, agent_id text not null, merchant_id text not null, amount numeric not null,
+  ready ??= (async () => {
+    await sql!`create table if not exists v2_tabs (tab_id text primary key, agent_id text not null, merchant_id text not null, amount numeric not null,
     expiry bigint not null, open_tx text, cumulative numeric not null default 0, voucher_sig text, close_tx text, at timestamptz not null default now())`
+    // tabs from before v2 ran on more than one chain are all on Base Sepolia
+    await sql!`alter table v2_tabs add column if not exists chain_id integer not null default 84532`
+  })().catch((e) => {
+    ready = null
+    throw e
+  })
   return ready
 }
 
 const fromRow = (r: Record<string, unknown>): TabRow => ({
-  tabId: r.tab_id as Hex, agentId: r.agent_id as Hex, merchantId: r.merchant_id as Hex, amount: BigInt(r.amount as string), expiry: Number(r.expiry),
+  tabId: r.tab_id as Hex, chainId: Number(r.chain_id), agentId: r.agent_id as Hex, merchantId: r.merchant_id as Hex, amount: BigInt(r.amount as string), expiry: Number(r.expiry),
   openTx: (r.open_tx as string) ?? null, cumulative: BigInt(r.cumulative as string), voucherSig: (r.voucher_sig as Hex) ?? null, closeTx: (r.close_tx as string) ?? null,
 })
 
@@ -30,7 +37,7 @@ export async function getTab(tabId: Hex): Promise<TabRow | null> {
 export async function recordOpen(row: Omit<TabRow, 'cumulative' | 'voucherSig' | 'closeTx'>) {
   if (!sql) return void memory.set(row.tabId.toLowerCase(), { ...row, cumulative: 0n, voucherSig: null, closeTx: null })
   await table()
-  await retry(() => sql!`insert into v2_tabs (tab_id, agent_id, merchant_id, amount, expiry, open_tx) values (${row.tabId.toLowerCase()}, ${row.agentId}, ${row.merchantId}, ${row.amount.toString()}, ${row.expiry}, ${row.openTx})
+  await retry(() => sql!`insert into v2_tabs (tab_id, chain_id, agent_id, merchant_id, amount, expiry, open_tx) values (${row.tabId.toLowerCase()}, ${row.chainId}, ${row.agentId}, ${row.merchantId}, ${row.amount.toString()}, ${row.expiry}, ${row.openTx})
     on conflict (tab_id) do nothing`)
 }
 
@@ -59,12 +66,12 @@ export async function recordClose(tabId: Hex, tx: string) {
 
 // Open tabs to settle now: full ones, ones within ten minutes of expiry with something to collect, and
 // expired ones, whose money goes back to the agent. The daily cron passes `all` and collects every voucher.
-export async function dueTabs(opts: { all?: boolean; now?: number } = {}): Promise<TabRow[]> {
+export async function dueTabs(opts: { chainIds: number[]; all?: boolean; now?: number }): Promise<TabRow[]> {
   const now = opts.now ?? Math.floor(Date.now() / 1000)
   const window = opts.all ? 10 ** 9 : 600
-  if (!sql) return [...memory.values()].filter((t) => !t.closeTx && (t.expiry + REFUND_MARGIN < now || (t.voucherSig && t.expiry > now && (t.cumulative === t.amount || t.expiry - now <= window))))
+  if (!sql) return [...memory.values()].filter((t) => !t.closeTx && opts.chainIds.includes(t.chainId) && (t.expiry + REFUND_MARGIN < now || (t.voucherSig && t.expiry > now && (t.cumulative === t.amount || t.expiry - now <= window))))
   await table()
-  const rows = (await retry(() => sql!`select * from v2_tabs where close_tx is null and (expiry < ${now - REFUND_MARGIN}
+  const rows = (await retry(() => sql!`select * from v2_tabs where close_tx is null and chain_id = any(${opts.chainIds}::int[]) and (expiry < ${now - REFUND_MARGIN}
     or (voucher_sig is not null and expiry > ${now} and (cumulative = amount or expiry < ${now + window}))) order by expiry limit 40`)) as Record<string, unknown>[]
   return rows.map(fromRow)
 }

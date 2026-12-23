@@ -7,17 +7,15 @@ import { randomBytes } from 'node:crypto'
 import { hexToBytes, isHex, namehash, type Hex } from 'viem'
 import { toJSON, v2 } from '@agentag/core'
 import { payOnceV2 } from 'agent/v2'
-import { V2_CONFIG } from 'setup/v2/config'
+import { configFor } from 'setup/v2/config'
 import { migrate, retry, sql, takeQuota } from '../db.ts'
 import { labelFree, PARENT, provisionOwner, seal, unseal } from '../provision.ts'
 import { agentRecords } from './lab.ts'
-import { BASE, chain, deployment, explorer, merchant, verify } from './state.ts'
+import { BASE, chain, chainFrom, deployment, explorer, merchant, verify } from './state.ts'
 
-type Made = { label: string; name: string; ownerId: Hex; ownerKey: Hex; agentSeed: string; cap: string; expiry: string; enrolled?: string; issued?: string; revoked?: string; tab?: string }
+type Made = { label: string; name: string; ownerId: Hex; ownerKey: Hex; agentSeed: string; cap: string; expiry: string; enrolled?: string; issued?: string; revoked?: string; tab?: string; chainId?: number }
 
 const PUBLIC_KEY_BYTES = 2592 // ML-DSA-87
-const CAP = 5n * 10n ** 12n
-const DEPOSIT = 3n * 10n ** 12n
 const memory = new Map<string, Made>()
 const ipOf = (req: Request) => req.ip ?? 'unknown'
 const fail = (res: Response, status: number, error: string) => res.status(status).json({ error })
@@ -74,25 +72,28 @@ create.post('/start', async (req, res) => {
   const publicKey = String(req.body?.publicKey ?? '')
   if (!/^[a-z0-9-]{3,32}$/.test(label)) return fail(res, 400, 'label: 3 to 32 of a-z, 0-9 and -')
   if (!isHex(publicKey) || hexToBytes(publicKey).length !== PUBLIC_KEY_BYTES) return fail(res, 400, 'publicKey: the ML-DSA-87 public key, hex')
+  const chainId = chainFrom(req.body?.chain)
+  if (!chainId) return fail(res, 400, 'this merchant is not on that chain')
   if (await limited(req, res, 7411, 120, 15)) return
   try {
     if (!(await labelFree(label))) return fail(res, 409, `${label}.${PARENT} is taken`)
-    const d = deployment()
-    const c = chain()
+    const d = deployment(chainId)
+    const c = chain(chainId)
+    const cfg = configFor(chainId)
     const ownerId = v2.keyIdOf(publicKey as Hex)
     const agentSeed = randomBytes(32).toString('hex')
     const agent = v2.pqKeys(agentSeed)
     const name = `agent.${label}.${PARENT}`
-    const made: Made = { label, name, ownerId, ownerKey: publicKey as Hex, agentSeed, cap: CAP.toString(), expiry: String(Math.floor(Date.now() / 1000) + 7 * 86400) }
+    const made: Made = { label, name, ownerId, ownerKey: publicKey as Hex, agentSeed, chainId, cap: cfg.create.cap.toString(), expiry: String(Math.floor(Date.now() / 1000) + 7 * 86400) }
     await Promise.all([
-      provisionOwner({ label, ownerId, agentLabel: 'agent', context: 'An agent owned by a passkey-derived ML-DSA-87 key (agentag v2)', records: agentRecords(agent.keyId, 'An agent owned by a passkey-derived ML-DSA-87 key (agentag v2)') }),
+      provisionOwner({ label, ownerId, agentLabel: 'agent', context: 'An agent owned by a passkey-derived ML-DSA-87 key (agentag v2)', records: agentRecords(agent.keyId, 'An agent owned by a passkey-derived ML-DSA-87 key (agentag v2)', chainId) }),
       (async () => {
         await c.registerKeys(d, [hexToBytes(publicKey as Hex), agent.publicKey])
-        await c.send([v2.calls.deposit(d, agent.keyId, DEPOSIT)])
+        await c.send([v2.calls.deposit(d, agent.keyId, cfg.create.deposit)])
       })(),
     ])
     await save(made, ipOf(req))
-    res.json({ name, ownerId, agentId: agent.keyId, bond: V2_CONFIG.minBond.toString(), cap: made.cap, expiry: made.expiry, enrollDigest: v2.digests.enroll(d, ownerId), issueDigest: v2.digests.issue(d, ownerId, 0n, mandateOf(made)) })
+    res.json({ name, ownerId, agentId: agent.keyId, symbol: v2.networkOf(chainId).symbol, bond: cfg.registry.minBond.toString(), cap: made.cap, expiry: made.expiry, enrollDigest: v2.digests.enroll(d, ownerId), issueDigest: v2.digests.issue(d, ownerId, 0n, mandateOf(made)) })
   } catch (err) {
     console.error('v2 create start failed', err)
     fail(res, 502, `setup failed: ${(err as Error).message.slice(0, 200)}`)
@@ -108,16 +109,16 @@ create.post('/sign', async (req, res) => {
     const made = await load(name)
     if (!made) return fail(res, 404, 'no such agent')
     if (made.issued) return fail(res, 409, 'already signed')
-    const d = deployment()
+    const d = deployment(made.chainId)
     // a bad signature fails here, before any bond is spent
     if (!v2.verifyDigest(made.ownerKey, v2.digests.enroll(d, made.ownerId), enrollSig)) return fail(res, 403, 'enroll signature does not verify against the owner key')
     if (!v2.verifyDigest(made.ownerKey, v2.digests.issue(d, made.ownerId, 0n, mandateOf(made)), issueSig)) return fail(res, 403, 'mandate signature does not verify against the owner key')
-    const c = chain()
-    const [enrolled] = await c.send([v2.calls.enroll(d, made.ownerId, enrollSig, V2_CONFIG.minBond)])
+    const c = chain(made.chainId)
+    const [enrolled] = await c.send([v2.calls.enroll(d, made.ownerId, enrollSig, configFor(d.chainId).registry.minBond)])
     const agent = v2.pqKeys(made.agentSeed)
     const [issued] = await c.send([v2.calls.issue(d, made.ownerId, mandateOf(made), issueSig, v2.signDigest(agent.secretKey, v2.digests.bindAgent(d, agent.keyId, made.ownerId)))])
-    made.enrolled = explorer(enrolled.transactionHash)
-    made.issued = explorer(issued.transactionHash)
+    made.enrolled = explorer(enrolled.transactionHash, made.chainId)
+    made.issued = explorer(issued.transactionHash, made.chainId)
     await save(made, ipOf(req))
     res.json({ enrollTx: made.enrolled, issueTx: made.issued })
   } catch (err) {
@@ -135,9 +136,9 @@ create.post('/pay', async (req, res) => {
     if (!made?.issued) return fail(res, 404, 'no agent with a mandate by that name')
     // the open tab is kept with the agent, so the next call reuses it whichever instance serves it
     const store = v2.memoryTabStore()
-    const key = v2.tabKey(v2.pqKeys(made.agentSeed).keyId, merchant().keyId)
+    const key = v2.tabKey(v2.pqKeys(made.agentSeed).keyId, { ...deployment(made.chainId), merchantId: merchant().keyId })
     if (made.tab) store.set(key, parseTab(made.tab))
-    const r = await payOnceV2({ name, pqSeed: made.agentSeed }, new URL('/v2/signal', BASE), { store, pqRpcUrl: process.env.PQ_RPC_URL, client: chain().pub })
+    const r = await payOnceV2({ name, pqSeed: made.agentSeed }, new URL('/v2/signal', BASE), { store, chainId: deployment(made.chainId).chainId, client: chain(made.chainId).pub })
     const body = r.body as { verdict?: v2.VerdictV2; error?: string }
     const tab = store.get(key)
     await save({ ...((await load(name)) ?? made), tab: tab && toJSON(tab) }, ipOf(req))
@@ -155,9 +156,9 @@ create.get('/status', async (req, res) => {
   try {
     const made = await load(name)
     if (!made) return fail(res, 404, 'no such agent')
-    const d = deployment()
-    const nonce = await v2.nonceOf(chain().pub, d, 'vault', made.ownerId)
-    const verdict = await verify(name, 0n)
+    const d = deployment(made.chainId)
+    const nonce = await v2.nonceOf(chain(made.chainId).pub, d, 'vault', made.ownerId)
+    const verdict = await verify(name, 0n, made.chainId)
     res.type('json').send(toJSON({ name, ownerId: made.ownerId, revoked: !!made.revoked, revokeDigest: v2.digests.revoke(d, made.ownerId, nonce, mandateOf(made).agentId), verdict }))
   } catch (err) {
     fail(res, 502, (err as Error).message.slice(0, 200))
@@ -171,13 +172,13 @@ create.post('/revoke', async (req, res) => {
   try {
     const made = await load(name)
     if (!made?.issued) return fail(res, 404, 'no agent with a mandate by that name')
-    const d = deployment()
-    const c = chain()
+    const d = deployment(made.chainId)
+    const c = chain(made.chainId)
     const call = v2.calls.revoke(d, made.ownerId, mandateOf(made).agentId, revokeSig)
     const refused = await c.refusal(call)
     if (refused) return fail(res, 403, `the vault refused: ${refused}`)
     const [r] = await c.send([call])
-    made.revoked = explorer(r.transactionHash)
+    made.revoked = explorer(r.transactionHash, made.chainId)
     await save(made, ipOf(req))
     res.json({ revokeTx: made.revoked })
   } catch (err) {

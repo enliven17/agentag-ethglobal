@@ -2,9 +2,9 @@
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import { keccak256, toHex } from 'viem'
 import { toJSON, v2 } from '@agentag/core'
-import { PRICE, TAB_AMOUNT } from 'setup/v2/config'
+import { configFor } from 'setup/v2/config'
 import { offer, settleDue, signal } from './signal.ts'
-import { chain, deployment, enabled, explorer, merchant, verify } from './state.ts'
+import { chain, chainFrom, chainIds, deployment, enabled, explorer, merchant, verify } from './state.ts'
 import { lab } from './lab.ts'
 import { create } from './create.ts'
 
@@ -33,12 +33,14 @@ v2Routes.get('/', (_req, res) => {
     registry: d.registry,
     vault: d.vault,
     merchantId: merchant().keyId,
-    price: PRICE.toString(),
-    tabAmount: TAB_AMOUNT.toString(),
+    price: configFor(d.chainId).price.toString(),
+    tabAmount: configFor(d.chainId).tabAmount.toString(),
+    // the fields above describe the first chain; every chain this merchant takes payment on is here
+    chains: chainIds().map((id) => ({ ...deployment(id), chain: `eip155:${id}`, name: v2.networkOf(id).name, symbol: v2.networkOf(id).symbol, price: configFor(id).price.toString(), tabAmount: configFor(id).tabAmount.toString() })),
     endpoints: {
       'GET /v2/signal': '402 with the agentag-tab terms',
       'POST /v2/signal': 'paid per call: body {agent: {name, ts, sig, key}, payment}, ML-DSA-87 signatures base64',
-      'GET /v2/verify?name=': 'verifyAgentV2 for any name',
+      'GET /v2/verify?name=&chain=': 'verifyAgentV2 for any name',
       'POST /v2/report': 'Bearer REPORT_TOKEN, body {name, reason}: this merchant reports the owner on-chain',
       'POST /v2/tabs/close': 'Bearer CRON_SECRET: collects every voucher held and refunds expired tabs',
       'POST /v2/lab/start …': 'the v2 ban lab: bond, tab, two reports, challenge window, slash',
@@ -50,7 +52,9 @@ v2Routes.get('/', (_req, res) => {
 v2Routes.get('/verify', wrap(async (req, res) => {
   const name = String(req.query.name ?? '')
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(name)) return res.status(400).json({ error: 'name required' })
-  res.type('json').send(toJSON({ verdict: await verify(name, BigInt(String(req.query.amount ?? PRICE))) }))
+  const chainId = chainFrom(req.query.chain)
+  if (!chainId) return res.status(400).json({ error: 'this merchant is not on that chain' })
+  res.type('json').send(toJSON({ verdict: await verify(name, BigInt(String(req.query.amount ?? configFor(chainId).price)), chainId) }))
 }))
 
 v2Routes.get('/signal', wrap(offer))
@@ -61,24 +65,26 @@ v2Routes.post('/report', wrap(async (req, res) => {
   if (!authorized(req, 'REPORT_TOKEN')) return res.status(401).end()
   const { name, reason } = req.body ?? {}
   if (typeof name !== 'string' || typeof reason !== 'string' || reason.length > 280) return res.status(400).json({ error: 'name and reason (max 280 chars) required' })
-  const verdict = await verify(name, 0n)
+  const chainId = chainFrom(req.body.chain)
+  if (!chainId) return res.status(400).json({ error: 'this merchant is not on that chain' })
+  const verdict = await verify(name, 0n, chainId)
   if (!verdict.ownerId) return res.status(404).json({ error: 'no v2 mandate for this agent' })
-  const d = deployment()
+  const d = deployment(chainId)
   const m = merchant()
   const reasonHash = keccak256(toHex(reason))
-  const nonce = await v2.nonceOf(chain().pub, d, 'registry', m.keyId)
+  const nonce = await v2.nonceOf(chain(chainId).pub, d, 'registry', m.keyId)
   const call = v2.calls.report(d, m.keyId, verdict.ownerId, reasonHash, v2.signDigest(m.secretKey, v2.digests.report(d, m.keyId, nonce, verdict.ownerId, reasonHash)))
-  const refused = await chain().refusal(call)
+  const refused = await chain(chainId).refusal(call)
   if (refused) return res.status(409).json({ error: `the registry refused the report: ${refused}` })
-  const [r] = await chain().send([call])
-  res.json({ ok: true, owner: verdict.ownerId, tx: explorer(r.transactionHash) })
+  const [r] = await chain(chainId).send([call])
+  res.json({ ok: true, owner: verdict.ownerId, tx: explorer(r.transactionHash, chainId) })
 }))
 
 // Vercel cron calls with GET and the same bearer token
 const closeDue = wrap(async (req, res) => {
   if (!authorized(req, 'CRON_SECRET')) return res.status(401).end()
   const { settled, failed } = await settleDue({ all: true })
-  res.json({ settled: settled.map(explorer), failed })
+  res.json({ settled: settled.map((x) => explorer(x.tx, x.chainId)), failed })
 })
 v2Routes.get('/tabs/close', closeDue)
 v2Routes.post('/tabs/close', closeDue)

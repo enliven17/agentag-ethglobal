@@ -1,13 +1,13 @@
 // The v2 agent: every paid request is signed with ML-DSA-87 only, and a 402 is answered with a tab
 // voucher instead of a fresh on-chain payment. Tabs are remembered per merchant in `store`.
 import { createPublicClient, http, keccak256, toHex, type Hex, type PublicClient } from 'viem'
-import { baseSepolia } from 'viem/chains'
 import { v2 } from '@agentag/core'
 import type { PayResult } from '../pay.ts'
 
 export type AgentKeysV2 = { name: string; pqSeed: string }
 export type PayV2Options = {
   store?: v2.TabStore
+  chainId?: number // which of the merchant's chains to pay on: the one this agent's vault is on
   pqRpcUrl?: string
   client?: PublicClient
   // the merchant's registered host must be the host the agent is calling; skipped for localhost
@@ -38,14 +38,14 @@ export async function payOnceV2(keys: AgentKeysV2, target: URL, opts: PayV2Optio
   if (first.status !== 402) return { status: first.status, body: await body(first), payment: null }
 
   const offer = (await body(first)) as { accepts?: v2.TabRequirements[] }
-  const req = offer.accepts?.find((a) => a.scheme === v2.TAB_SCHEME)
+  const req = offer.accepts?.find((a) => a.scheme === v2.TAB_SCHEME && a.extra.chainId === (opts.chainId ?? v2.DEFAULT_CHAIN))
   if (!req) return { status: 402, body: offer, payment: null }
-  const client = opts.client ?? (createPublicClient({ chain: baseSepolia, transport: http(opts.pqRpcUrl || v2.PQ_RPC) }) as PublicClient)
+  const client = opts.client ?? (createPublicClient({ chain: v2.networkOf(req.extra.chainId).chain, transport: http(opts.pqRpcUrl || v2.networkOf(req.extra.chainId).rpc) }) as PublicClient)
   const hostOk = await (opts.checkMerchantHost ?? ((r, h) => registryHostMatches(client, r, h)))(req, target.hostname)
   if (!hostOk) throw new Error(`merchant ${req.extra.merchantId.slice(0, 10)}… is not registered for ${target.hostname}`)
 
   const store = opts.store ?? shared
-  const key = v2.tabKey(pq.keyId, req.extra.merchantId)
+  const key = v2.tabKey(pq.keyId, req.extra)
   // one retry: when the merchant's total for the tab differs from ours, take its answer and pay again
   for (let attempt = 0; ; attempt++) {
     const tab = v2.payTab(pq, req, store)

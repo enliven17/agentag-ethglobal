@@ -10,7 +10,7 @@ const req: TabRequirements = {
   scheme: 'agentag-tab', network: 'eip155:84532', amount: '100', asset: 'native', payTo: '0x00000000000000000000000000000000000000b1', resource: '/v2/signal',
   extra: { vault: '0x00000000000000000000000000000000000000a2', chainId: 84532, merchantId: `0x${'55'.repeat(32)}` as Hex, registry: '0x00000000000000000000000000000000000000a1', tabAmount: '250', tabTtl: 3600 },
 }
-const KEY = tabKey(agent.keyId, req.extra.merchantId)
+const KEY = tabKey(agent.keyId, req.extra)
 const check = (p: ReturnType<typeof payTab>, known: { amount: bigint; expiry: number; cumulative: bigint; closeTx?: string } | null, now = NOW, pk = agent.publicKey) =>
   checkTabPayload(p, req.extra, 100n, pk, agent.keyId, known, now)
 

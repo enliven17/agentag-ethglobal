@@ -2,7 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 // The repo root .env, read and updated in place so every step survives a rerun.
-export const ENV_PATH = fileURLToPath(new URL('../../../.env', import.meta.url))
+// ENV_FILE points a rehearsal at a copy.
+export const ENV_PATH = process.env.ENV_FILE ?? fileURLToPath(new URL('../../../.env', import.meta.url))
 
 export function readEnv(): Record<string, string> {
   if (!existsSync(ENV_PATH)) throw new Error('No .env at the repo root. Copy .env.example to .env first.')
