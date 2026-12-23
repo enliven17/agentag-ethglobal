@@ -8,10 +8,10 @@ Read [docs/STATUS.md](docs/STATUS.md) next: what is live, what is untested, what
 
 | | v1 | v2 |
 | --- | --- | --- |
-| Chains | ENS and AgentMandate on Sepolia, payments and reports on Hedera testnet | ENS on Sepolia, contracts on Base Sepolia (84532) |
+| Chains | ENS and AgentMandate on Sepolia, payments and reports on Hedera testnet | ENS on Sepolia, contracts on the chains in `packages/core/src/v2/networks.ts`: Base Sepolia (84532), Avalanche Fuji (43113) |
 | Owner key | passkey, P-256 | ML-DSA-87, derived in the browser from the passkey's PRF output |
 | Agent signature | secp256k1 plus ML-DSA-65, in headers | ML-DSA-87 only, in the POST body |
-| Payment | x402 `exact`, HBAR | x402-shaped `agentag-tab` vouchers, ETH |
+| Payment | x402 `exact`, HBAR | x402-shaped `agentag-tab` vouchers, in the chain's own coin |
 | Mandate enforced by | the merchant | the vault that holds the money |
 | Bans | reports on an HCS topic | OwnerRegistry: reports, 120 s to appeal, bond slashed |
 | Code | `packages/core/src/*.ts`, `apps/merchant/src/*.ts` | the `v2/` folder next to each of those, `apps/web/app/v2` |
@@ -31,7 +31,7 @@ contracts       Foundry: AgentMandate (v1), src/v2: OwnerRegistry, MandateVault,
 docs/decisions  why the ML-DSA verifier and the chain were chosen
 ```
 
-Where to start in v2: `packages/core/src/v2/verify.ts` (the nine checks), `packages/core/src/v2/tab.ts` (payment scheme, both sides), `apps/merchant/src/v2/signal.ts` (the paid endpoint and settlement).
+Where to start in v2: `packages/core/src/v2/verify.ts` (the nine checks, plus `elsewhere` when the merchant is on several chains), `packages/core/src/v2/tab.ts` (payment scheme, both sides), `apps/merchant/src/v2/signal.ts` (the paid endpoint and settlement).
 
 ## Commands
 
@@ -49,7 +49,9 @@ pnpm v2:abi               # after `forge build`, whenever contracts/src/v2 chang
 pnpm --filter setup v2:fixtures   # after changing signed actions; CrossCheck.t.sol reads the result
 ```
 
-These spend testnet funds and use real networks: `pnpm e2e`, `pnpm soak`, `pnpm onchain`, `pnpm v2:deploy`, `pnpm v2:demo [merchant url]`, `pnpm --filter agent v2 [url] [count]`.
+These spend testnet funds and use real networks: `pnpm e2e`, `pnpm soak`, `pnpm onchain`, `pnpm v2:deploy [--chain id]`, `pnpm v2:demo [merchant url] [chain id]`, `pnpm --filter agent v2 [url] [count] [chain id]`.
+
+To rehearse a deployment for free, run `anvil --fork-url <rpc>`, give the relayer a balance with `anvil_setBalance`, and run `ENV_FILE=<copy of .env> pnpm v2:deploy --chain <id> --no-ens`, with `V2_<id>_RPC_URL` in that copy pointing at anvil.
 
 For a local merchant, override the URL, because `.env` may hold the live one and the lab would then call production:
 
@@ -77,13 +79,14 @@ A local merchant with `DATABASE_URL` set shares the production database.
 
 ## Traps already hit
 
-- **Base RPC.** Don't use `sepolia.base.org` for sending. It is load balanced, lost transactions and reported stale nonces. The default is PublicNode (`PQ_RPC` in `packages/core/src/v2/chain.ts`).
-- **Sepolia L1 can't hold the verifier.** Contract code costs about 1,550 gas per byte there, over the per-transaction limit. See [docs/decisions/0001-pq-verifier.md](docs/decisions/0001-pq-verifier.md).
+- **Base RPC.** Don't use `sepolia.base.org` for sending. It is load balanced, lost transactions and reported stale nonces. The default is PublicNode (`packages/core/src/v2/networks.ts`).
+- **Sepolia L1 can't hold the ML-DSA key factory** (19 KB; our verifier is a 1.8 KB adapter on top of it). Contract code costs about 1,550 gas per byte there, over the per-transaction limit. See [docs/decisions/0001-pq-verifier.md](docs/decisions/0001-pq-verifier.md).
 - **ML-DSA-87 signatures don't fit in headers** (4.6 KB each, the key 2.6 KB; Node answers 431). They go in the POST body.
 - **Two contracts are named `MLDSAVerifier`**, the library's and ours. Ours is `contracts/out/v2/MLDSAVerifier.sol/`.
 - **Digests exist twice**, in `Digests.sol` and `packages/core/src/v2/digests.ts`, and must match byte for byte. `CrossCheck.t.sol` guards this.
 - **ENS reads lag** a block or two behind writes on public RPCs. After creating a name, wait until it resolves before paying (see `untilVerified` in the v2 lab).
-- **Serverless has no shared memory.** Anything the next request needs goes in Postgres. On-chain sends take the `relayer` or `relayer-pq` lock, and each tab has its own.
+- **Serverless has no shared memory.** Anything the next request needs goes in Postgres. On-chain sends take the `relayer` or `relayer-pq` lock (`relayer-pq-<chain id>` off Base), and each tab has its own.
 - **Tab totals can drift** after a lost response. The merchant's refusal carries `tab`, and the agent corrects itself with `resyncTab`. It must never accept a total above what it signed.
 - **Rate limits:** the labs and `/v2/create/start` allow one start per visitor every 2 minutes, and failed starts count.
+- **A ban must hold on every chain.** Registries are separate, but an owner's key id is the same on all of them. Anything that decides whether to serve an agent goes through `verify` in `apps/merchant/src/v2/state.ts`, which asks every configured registry and refuses when one can't be read.
 - **v2 owner binding:** `pq.agentag.eth` sits under a v1 owner, so its v2 owner is in its own `agent-owner-v2` record. Other v2 agents use the parent's `agent-owner`.

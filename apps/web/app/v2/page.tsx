@@ -46,7 +46,7 @@ export default function V2() {
 
       <section className="mt-16">
         <h2 className="text-2xl font-semibold text-white">Contracts on Base Sepolia</h2>
-        <p className="mt-2 text-sm text-ink-2">On Base Sepolia because Sepolia L1 now prices contract code too high for the 14.6 KB ML-DSA-87 verifier. ENS names stay on Sepolia.</p>
+        <p className="mt-2 text-sm text-ink-2">On Base Sepolia because Sepolia L1 now prices contract code too high for the 19 KB ML-DSA key contract. ENS names stay on Sepolia.</p>
         <div className="mt-5 space-y-2">
           {CONTRACTS.map(([name, address]) => (
             <a key={address} href={`${BASESCAN}${address}`} target="_blank" rel="noreferrer" className="px flex flex-wrap items-center justify-between gap-2 bg-deep px-5 py-3 text-sm hover:bg-white/5">

@@ -254,7 +254,7 @@ pnpm dev         # this site on :3000
 
             <Section id="v2" title="v2: bonds, an enforced mandate, tabs">
               <p>
-                v2 runs next to v1 and closes its two gaps. Owners cost a bond to create, and the mandate is enforced by the vault that holds the agent&apos;s money, not only by the merchants that check it. Every authorising signature is ML-DSA-87 (FIPS 204, CNSA 2.0), verified on-chain. It runs on Base Sepolia, because Sepolia L1 now prices contract code too high for the 14.6 KB verifier; ENS names stay on Sepolia. Try it at <a className="text-white underline" href="/v2/lab">/v2/lab</a> and <a className="text-white underline" href="/v2/create">/v2/create</a>.
+                v2 runs next to v1 and closes its two gaps. Owners cost a bond to create, and the mandate is enforced by the vault that holds the agent&apos;s money, not only by the merchants that check it. Every authorising signature is ML-DSA-87 (FIPS 204, CNSA 2.0), verified on-chain. It runs on Base Sepolia, because Sepolia L1 now prices contract code too high for the 19 KB ML-DSA key contract; ENS names stay on Sepolia. Try it at <a className="text-white underline" href="/v2/lab">/v2/lab</a> and <a className="text-white underline" href="/v2/create">/v2/create</a>.
               </p>
               <Table
                 head={['Piece', 'What it does']}

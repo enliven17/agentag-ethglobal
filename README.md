@@ -122,7 +122,7 @@ v1 checks identity at the merchant. v2 closes the two gaps that leaves: owners c
 - **Owner key from the passkey.** On [/v2/create](https://agentag-eth.vercel.app/v2/create), the browser gets the passkey's WebAuthn PRF output and derives the owner's ML-DSA-87 key with HKDF. That key signs the bond, the mandate and the revocation, and it never leaves the page.
 - **verifyAgentV2.** The merchant's check, in order: `name`, `key` (registered on-chain), `vault`, `binding` (the mandate was signed for this name by the owner the name points to), `mandate`, `merchant`, `budget`, `owner` (bonded, not banned) and `tier`.
 
-Live on **Base Sepolia**, because Sepolia L1 now prices contract code too high for the 14.6 KB verifier; ENS names stay on Sepolia. `pnpm v2:deploy` brings up the contracts and the demo agent `pq.agentag.eth`. `pnpm v2:demo` runs the whole story through the merchant's v2 lab ([live](https://agentag-eth.vercel.app/v2/lab)); the latest run, against the live merchant, is in [docs/v2-demo-run.json](docs/v2-demo-run.json):
+Live on **Base Sepolia**, because Sepolia L1 now prices contract code too high for the 19 KB ML-DSA key contract; ENS names stay on Sepolia. `pnpm v2:deploy` brings up the contracts and the demo agent `pq.agentag.eth`. `pnpm v2:demo` runs the whole story through the merchant's v2 lab ([live](https://agentag-eth.vercel.app/v2/lab)); the latest run, against the live merchant, is in [docs/v2-demo-run.json](docs/v2-demo-run.json):
 
 | Step | Result |
 | --- | --- |

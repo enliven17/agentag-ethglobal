@@ -1,10 +1,12 @@
 # Status
 
-Last updated: 22 December 2026. Keep this file short and current: update it whenever something here changes, and delete what is no longer true.
+Last updated: 23 December 2026. Keep this file short and current: update it whenever something here changes, and delete what is no longer true.
 
 ## Where the project stands
 
-A complete testnet demo, built for ETHGlobal; the hackathon is over. v1 and v2 are both deployed. No feature work is in progress.
+A complete testnet demo, built for ETHGlobal; the hackathon is over. v1 and v2 are both deployed. v2 is being made multichain on the `feat/avalanche` branch, following [ROADMAP.md](ROADMAP.md); `main` and the live services don't have it yet.
+
+**Phase 1 so far:** the code serves several chains, and a ban on one refuses the owner on all. The Fuji deployment and the pay, report, ban and slash sequence passed on a local fork, and the real Fuji node accepted a genuine ML-DSA-87 signature and rejected a tampered one in a read-only call. **Next:** test AVAX for the relayer, then `pnpm v2:deploy --chain 43113`, a lab run there, and a chain choice on the site's v2 pages, which still say ETH and Base Sepolia.
 
 - Site: https://agentag-eth.vercel.app (v2 at `/v2`, `/v2/lab`, `/v2/create`)
 - Merchant: https://agentag-merchant.vercel.app (v2 under `/v2`)
@@ -36,5 +38,5 @@ Every other address is in the README under Deployments. An earlier v2 registry (
 ## Decided, don't reopen without the owner
 
 - v1 stays. The original plan's last step, deleting it, was dropped.
-- v2 is on Base Sepolia, and every authorising signature in it is ML-DSA-87.
+- Every authorising signature in it is ML-DSA-87.
 - Small values everywhere: a 0.0001 ETH bond and 0.0000001 ETH per call. The constants are in `apps/setup/src/v2/config.ts`; registry settings are fixed at deployment.

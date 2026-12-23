@@ -13,6 +13,8 @@ Written 23 December 2026. Work happens on the `feat/avalanche` branch; `main` an
 - **A ban counts everywhere.** An owner's key id is the same on every chain, so the merchant asks every registry it knows, and a ban on one refuses the owner on all. Without this, moving chains would erase a ban.
 - Deploy to Avalanche Fuji (43113) and run the lab there.
 
+**Status, 23 December:** code and tests done, rehearsed on a fork of Fuji. Waiting for test AVAX.
+
 Done when: the full lab passes on Fuji, Base still passes, and an owner banned on one chain is refused on the other.
 
 ## Phase 2: USDC

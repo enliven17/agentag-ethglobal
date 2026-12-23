@@ -44,6 +44,8 @@ A single lab run registers two keys and verifies about ten signatures, roughly 1
 
 ## Amendment: Base Sepolia, not Sepolia L1
 
+*Corrected 23 December 2026: the 14.6 KB contract measured below is the library's `MLDSAVerifier`, which we don't deploy. Ours has the same name but is a 1.8 KB adapter. What doesn't fit on Sepolia L1 is the 19.1 KB `MLDSAKeyFactory` it depends on, so the conclusion stands.*
+
 The first deploy to Sepolia L1 failed. Sepolia now charges about **1,550 gas per byte of deployed code** instead of 200. We measured this with `eth_estimateGas` and fitted it across contracts of different sizes. Under the 16,777,216 per-transaction cap, nothing larger than about 10 KB fits:
 
 | Contract | Runtime size | Sepolia L1 deploy | Base Sepolia deploy |
