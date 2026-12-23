@@ -5,23 +5,26 @@ import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { bytesToHex, type Hex } from 'viem'
 import { Button } from '@/components/Button'
+import { ChainPicker, useMerchantChains } from '@/components/ChainPicker'
 import { MERCHANT_URL } from '@/components/PayDemo'
 import { Aside, Checks, Field, Input, post, Step, StatusLine, type CheckRow, type Status } from '@/components/Flow'
 import { deriveOwnerKey, PrfUnsupported, WrongPasskey } from '@/lib/owner-key'
 import { createPasskey, loadPasskey, type Passkey } from '@/lib/passkey'
 
-type Started = { name: string; ownerId: Hex; agentId: Hex; bond: string; cap: string; expiry: string; enrollDigest: Hex; issueDigest: Hex }
+type Started = { symbol?: string; name: string; ownerId: Hex; agentId: Hex; bond: string; cap: string; expiry: string; enrollDigest: Hex; issueDigest: Hex }
 type Signed = { enrollTx: string; issueTx: string }
 type Pay = { status: number; paid: boolean; receipt: { openTx?: string; transaction?: string } | null; error?: string; checks: CheckRow[] | null }
 type OwnerKey = Awaited<ReturnType<typeof deriveOwnerKey>>
 
 const SAVED = 'agentag.v2.made'
 const STEPS = ['Passkey and its ML-DSA-87 key', 'Your agent and its vault', 'Bond and mandate, signed on this device', 'Your agent pays', 'You revoke it']
-const eth = (wei: string) => `${Number(wei) / 1e18} ETH`
+// agents saved before v2 ran on several chains carry no symbol
+const coin = (wei: string, symbol = 'ETH') => `${Number(wei) / 1e18} ${symbol}`
 
 export default function CreateV2() {
   const root = useRef<HTMLDivElement>(null)
   const owner = useRef<OwnerKey | null>(null) // the signing key lives only in this page's memory
+  const { chains, chain, pick } = useMerchantChains()
   const [ready, setReady] = useState(false)
   const [passkey, setPasskey] = useState<Passkey | null>(null)
   const [ownerId, setOwnerId] = useState<Hex | null>(null)
@@ -87,9 +90,9 @@ export default function CreateV2() {
     set(2, { kind: 'busy', text: 'Registering your key and your agent\'s key on-chain, funding the vault and writing ENS. About a minute.' })
     try {
       const k = await ownerKey(ownerId ?? undefined)
-      const r = await post<Started>(MERCHANT_URL, '/v2/create/start', { label, publicKey: bytesToHex(k.publicKey) })
+      const r = await post<Started>(MERCHANT_URL, '/v2/create/start', { label, publicKey: bytesToHex(k.publicKey), chain: chain.chainId })
       setMade(r)
-      set(2, { kind: 'done', text: `${r.name} is ready. Its cap: ${eth(r.cap)}, for one merchant, a week.` })
+      set(2, { kind: 'done', text: `${r.name} is ready. Its cap: ${coin(r.cap, r.symbol)}, for one merchant, a week.` })
     } catch (e) {
       set(2, { kind: 'error', text: explain(e) })
     }
@@ -101,7 +104,7 @@ export default function CreateV2() {
       const k = await ownerKey(made!.ownerId)
       const r = await post<Signed>(MERCHANT_URL, '/v2/create/sign', { name: made!.name, enrollSig: bytesToHex(k.sign(made!.enrollDigest)), issueSig: bytesToHex(k.sign(made!.issueDigest)) })
       setSigned(r)
-      set(3, { kind: 'done', text: `You're bonded (${eth(made!.bond)}, sponsored on testnet) and the vault holds your mandate.`, links: [{ label: 'Bond', href: r.enrollTx }, { label: 'Mandate', href: r.issueTx }] })
+      set(3, { kind: 'done', text: `You're bonded (${coin(made!.bond, made!.symbol)}, sponsored on testnet) and the vault holds your mandate.`, links: [{ label: 'Bond', href: r.enrollTx }, { label: 'Mandate', href: r.issueTx }] })
     } catch (e) {
       set(3, { kind: 'error', text: explain(e) })
     }
@@ -150,7 +153,7 @@ export default function CreateV2() {
       <Aside
         title="Own an agent."
         sub="Post-quantum, from a passkey."
-        intro="v2: your passkey's PRF output derives an ML-DSA-87 key in this page. That key bonds you, signs your agent's mandate and revokes it. The vault that holds your agent's money enforces the mandate on-chain. Base Sepolia, testnet funds sponsored."
+        intro="v2: your passkey's PRF output derives an ML-DSA-87 key in this page. That key bonds you, signs your agent's mandate and revokes it. The vault that holds your agent's money enforces the mandate on-chain. Testnet funds are sponsored."
         items={STEPS}
         active={done}
       />
@@ -179,6 +182,11 @@ export default function CreateV2() {
               {!label && (
                 <div className="mt-5">
                   <Input value={label} onChange={(v) => setLabel(v.toLowerCase())} placeholder="yourname" mono suffix=".agentag.eth" />
+                </div>
+              )}
+              {chains.length > 1 && (
+                <div className="mt-5">
+                  <ChainPicker chains={chains} chain={chain} pick={pick} disabled={busy} />
                 </div>
               )}
               <Button className="mt-5" busy={status[2]?.kind === 'busy'} disabled={busy || !valid} onClick={start}>

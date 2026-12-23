@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { Button } from '@/components/Button'
+import { ChainPicker, useMerchantChains } from '@/components/ChainPicker'
 import { MERCHANT_URL } from '@/components/PayDemo'
 import { Aside, Checks, Field, post, Step, StatusLine, type CheckRow, type Status } from '@/components/Flow'
 
@@ -36,6 +37,7 @@ async function postUntil<T>(path: string, onWait: (s: number) => void): Promise<
 
 export default function LabV2() {
   const root = useRef<HTMLDivElement>(null)
+  const { chains, chain, pick } = useMerchantChains()
   const [start, setStart] = useState<Start | null>(null)
   const [pay, setPay] = useState<Pay | null>(null)
   const [rep, setRep] = useState<Report | null>(null)
@@ -64,9 +66,9 @@ export default function LabV2() {
 
   const steps = {
     start: () =>
-      run(1, 'Registering two ML-DSA-87 keys, bonding the owner, funding the agent and writing ENS. About a minute.', () => post<Start>(MERCHANT_URL, '/v2/lab/start'), (r) => {
+      run(1, 'Registering two ML-DSA-87 keys, bonding the owner, funding the agent and writing ENS. About a minute.', () => post<Start>(MERCHANT_URL, '/v2/lab/start', { chain: chain.chainId }), (r) => {
         setStart(r)
-        return { kind: 'done', text: `${r.owner} posted a ${r.bond} ETH bond; ${r.agent} has a mandate in the vault.`, links: [{ label: 'Bond', href: r.enrollTx }, { label: 'Mandate', href: r.issueTx }] }
+        return { kind: 'done', text: `${r.owner} posted a ${r.bond} ${chain.symbol} bond; ${r.agent} has a mandate in the vault.`, links: [{ label: 'Bond', href: r.enrollTx }, { label: 'Mandate', href: r.issueTx }] }
       }),
     pay: (s: Start) =>
       run(2, 'Opening a tab in the vault and paying with an ML-DSA-87 voucher…', () => post<Pay>(MERCHANT_URL, `/v2/lab/${s.id}/pay`), (r) => {
@@ -81,7 +83,7 @@ export default function LabV2() {
     finalize: (s: Start) =>
       run(4, 'Waiting for the challenge window…', () => postUntil<Final>(`/v2/lab/${s.id}/finalize`, (left) => set(4, { kind: 'busy', text: `No appeal yet. The ban can be made final in ${left}s.` })), (r) => {
         setFin(r)
-        return { kind: 'done', text: `${r.status}. ${r.slashed} ETH of bond went to the two reporters.`, links: [{ label: 'Ban and slash', href: r.tx }, ...(r.claimTx ? [{ label: 'Reporters paid', href: r.claimTx }] : [])] }
+        return { kind: 'done', text: `${r.status}. ${r.slashed} ${chain.symbol} of bond went to the two reporters.`, links: [{ label: 'Ban and slash', href: r.tx }, ...(r.claimTx ? [{ label: 'Reporters paid', href: r.claimTx }] : [])] }
       }),
     retry: (s: Start) =>
       run(5, 'The same agent tries to pay again…', () => post<Pay>(MERCHANT_URL, `/v2/lab/${s.id}/retry`), (r) => {
@@ -96,7 +98,7 @@ export default function LabV2() {
     newOwner: (s: Start) =>
       run(7, 'A brand-new owner key enrolls…', () => post<NewOwner>(MERCHANT_URL, `/v2/lab/${s.id}/newOwner`), (r) => {
         setOwner2(r)
-        return { kind: 'done', text: `It works, but it costs a new ${r.bond} ETH bond and starts at tier ${r.tier}: ${r.dailyLimit} ETH a day.`, links: [{ label: 'New bond', href: r.tx }] }
+        return { kind: 'done', text: `It works, but it costs a new ${r.bond} ${chain.symbol} bond and starts at tier ${r.tier}: ${r.dailyLimit} ${chain.symbol} a day.`, links: [{ label: 'New bond', href: r.tx }] }
       }),
   }
 
@@ -124,12 +126,13 @@ export default function LabV2() {
       <Aside
         title="Bond, ban, slash."
         sub="v2, enforced on-chain."
-        intro="The v2 lab. The owner posts a bond, its agent pays from a vault that enforces the mandate, two approved merchants report it, and after a two-minute challenge window the bond is slashed to them. Every signature is ML-DSA-87. Real transactions on Base Sepolia and ENS on Sepolia, about four minutes."
+        intro={`The v2 lab. The owner posts a bond, its agent pays from a vault that enforces the mandate, two approved merchants report it, and after a two-minute challenge window the bond is slashed to them. Every signature is ML-DSA-87. Real transactions on ${chain.name} and ENS on Sepolia, about four minutes.`}
         items={STEPS}
         active={done}
       />
       <div className="space-y-3">
         <section data-step className="px flex flex-wrap items-center justify-between gap-4 bg-deep p-6 sm:px-10">
+          <ChainPicker chains={chains} chain={chain} pick={pick} disabled={busy || !!start} />
           <p className="text-sm text-ink-2">Each run makes a fresh owner. The two-minute wait is the owner&apos;s chance to appeal.</p>
           <Button onClick={runAll} busy={auto} disabled={busy || !!owner2}>
             {owner2 ? 'Done' : start ? 'Run the rest' : 'Run it all'}
