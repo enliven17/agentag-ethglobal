@@ -1,11 +1,11 @@
 // Sending v2 transactions. One relayer pays the gas for everyone (it has no authority: every action
 // is authorised by an ML-DSA-87 signature inside the call). Independent calls go out together with
 // consecutive nonces, so registering a key's three parts takes one block, not three.
-import { createPublicClient, createWalletClient, erc20Abi, http, type Abi, type Address, type Hex, type PublicClient, type TransactionReceipt } from 'viem'
-import { privateKeyToAccount } from 'viem/accounts'
+import { createPublicClient, createWalletClient, erc20Abi, http, type Abi, type Address, type Chain, type Hex, type PublicClient, type TransactionReceipt, type Transport, type WalletClient } from 'viem'
+import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts'
 import { mandateVaultAbi, ownerRegistryAbi, pqVerifierAbi } from './abi.ts'
 import { actionDigest, fieldsFor } from './digests.ts'
-import { DEFAULT_CHAIN, networkOf, readTransport, type Deployment } from './networks.ts'
+import { DEFAULT_CHAIN, networkOf, readTransport, type Deployment, type Network } from './networks.ts'
 import { keyIdOf } from './pq.ts'
 
 export type PqCall = { address: Address; abi: Abi; functionName: string; args: readonly unknown[]; value?: bigint; gas?: bigint }
@@ -15,7 +15,19 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export type NonceStore = { get(): Promise<number>; set(n: number): Promise<void> }
 
-export function createPqChain(opts: { privateKey: Hex; chainId?: number; rpcUrl?: string; lock?: <T>(fn: () => Promise<T>) => Promise<T>; nonces?: NonceStore }) {
+export type PqChain = {
+  network: Network
+  account: PrivateKeyAccount
+  pub: PublicClient
+  wallet: WalletClient<Transport, Chain, PrivateKeyAccount>
+  // every call must be independent of the others: they land in the same block
+  send(calls: PqCall[]): Promise<TransactionReceipt[]>
+  // why a call would revert, by the contract's own error name; null when it would succeed
+  refusal(call: PqCall): Promise<string | null>
+  registerKeys(d: Deployment, keys: Uint8Array[]): Promise<TransactionReceipt[]>
+}
+
+export function createPqChain(opts: { privateKey: Hex; chainId?: number; rpcUrl?: string; lock?: <T>(fn: () => Promise<T>) => Promise<T>; nonces?: NonceStore }): PqChain {
   const account = privateKeyToAccount(opts.privateKey)
   const network = networkOf(opts.chainId ?? DEFAULT_CHAIN)
   // sends go to one node only: a second node could accept a transaction the first already has
@@ -113,7 +125,6 @@ export function createPqChain(opts: { privateKey: Hex; chainId?: number; rpcUrl?
 
   return { network, account, pub, wallet, send, refusal, registerKeys }
 }
-export type PqChain = ReturnType<typeof createPqChain>
 
 const toHexBytes = (b: Uint8Array) => `0x${Buffer.from(b).toString('hex')}` as Hex
 

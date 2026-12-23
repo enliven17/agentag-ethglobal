@@ -1,6 +1,6 @@
 {
   "name": "@agentag/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "main": "src/index.ts",
@@ -8,7 +8,9 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "node --test --experimental-strip-types src/*.test.ts"
+    "test": "node --test --experimental-strip-types src/*.test.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm build"
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
@@ -18,5 +20,25 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
+  },
+  "description": "Check an AI agent before taking its money: owner, mandate and bans, on every chain agentag runs on.",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/enliven17/agentag-ethglobal.git",
+    "directory": "packages/core"
   }
 }

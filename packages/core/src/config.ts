@@ -1,6 +1,7 @@
+import type { Chain } from 'viem'
 import { sepolia } from 'viem/chains'
 
-export const chain = sepolia
+export const chain: Chain = sepolia
 // ENSv2 UniversalResolverV2 on Sepolia; the long-lived 0xeEeE proxy still fronts v1 there, so v2 names need this one
 export const UNIVERSAL_RESOLVER = '0x5d25c1d6acbb71b7a28aa7899618a3412a8303e3' as const
 // ERC-8004 IdentityRegistry, same address on Sepolia and Hedera testnet

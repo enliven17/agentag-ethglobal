@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createPublicClient, namehash, type Hex, type PublicClient } from 'viem'
+import { createPublicClient, keccak256, namehash, toHex, type Hex, type PublicClient } from 'viem'
 import { createServer } from 'node:http'
-import { checkRequest, deploymentsFromEnv, NETWORKS, readTransport, pqKeys, signRequest, verifyAgentV2, vaultRecord, type VerifyV2Input } from './v2/index.ts'
+import { checkRequest, isAgentName, METADATA, nodeOf, registeredName, deploymentsFromEnv, NETWORKS, readTransport, pqKeys, signRequest, verifyAgentV2, vaultRecord, type VerifyV2Input } from './v2/index.ts'
 
 const registry = '0x00000000000000000000000000000000000000a1'
 const vault = '0x00000000000000000000000000000000000000a2'
@@ -142,4 +142,37 @@ test('reads move to a backup when the first RPC is down, but not away from one t
     Object.assign(NETWORKS[43113], was)
     server.close()
   }
+})
+
+// ---- agents named by an ERC-8004 entry instead of ENS ----
+
+const REG = registeredName(43113, 371)
+function registered(metadata: Record<string, string>, over: Partial<World> = {}) {
+  const c = clients(world({ nameNode: keccak256(toHex(REG)), ...over }))
+  const onFuji = { readContract: async (a: { functionName: string; args: [bigint, string] }) => {
+    if (a.functionName !== 'getMetadata') return clients(world()).pq.readContract(a as never)
+    assert.equal(a.args[0], 371n)
+    return metadata[a.args[1]] ? toHex(metadata[a.args[1]]) : '0x'
+  } } as unknown as PublicClient
+  return verifyAgentV2({ name: REG, registry, vault, verifier, merchantId, amount: 1_000_000n, now: NOW, ...c, elsewhere: [{ deployment: fuji, pub: onFuji }] })
+}
+const facts = { [METADATA.key]: `ml-dsa-87:${agent.keyId}`, [METADATA.vault]: vaultRecord(84532, vault), [METADATA.owner]: ownerId }
+
+test('an agent registered on one chain can pay from a vault on another, with no ENS name', async () => {
+  const v = await registered(facts)
+  assert.equal(v.allowed, true, JSON.stringify(v.checks))
+  assert.equal(v.agentId, agent.keyId)
+})
+
+test('a registry entry that borrows somebody else\'s key is refused: the owner never signed for that entry', async () => {
+  assert.equal(check(await registered(facts, { nameNode: namehash(NAME) }), 'binding'), false)
+  assert.equal(check(await registered({ ...facts, [METADATA.owner]: `0x${'99'.repeat(32)}` }), 'binding'), false)
+  assert.equal((await registered({})).allowed, false)
+})
+
+test('names: ENS, or a registry entry on a chain we know', () => {
+  assert.equal(nodeOf(NAME), namehash(NAME))
+  assert.equal(nodeOf(REG), keccak256(toHex(REG)))
+  for (const ok of [NAME, REG]) assert.equal(isAgentName(ok), true)
+  for (const bad of ['', 'plain', 'eip155:1:5', 'eip155:43113:', 'eip155:43113:5x', 'a b.eth']) assert.equal(isAgentName(bad), false, bad)
 })

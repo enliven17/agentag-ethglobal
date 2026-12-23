@@ -1,21 +1,14 @@
 // verifyAgentV2: the v2 check, run by a merchant before it accepts a tab. ENS (Sepolia) says which
 // ML-DSA-87 key and which vault speak for a name; the vault and registry (on any chain in networks.ts) say what the
 // agent may spend and whether its owner is in good standing. v1's verifyAgent is unchanged.
-import { createPublicClient, http, namehash, type Address, type Hex, type PublicClient } from 'viem'
+import { createPublicClient, http, type Address, type Hex, type PublicClient } from 'viem'
 import { sepolia } from 'viem/chains'
-import { normalize } from 'viem/ens'
-import { KEYS, UNIVERSAL_RESOLVER } from '../config.ts'
 import type { Check } from '../verify.ts'
 import { mandateVaultAbi, pqVerifierAbi } from './abi.ts'
 import { DEFAULT_CHAIN, networkOf, readTransport, usdc, type Deployment } from './networks.ts'
+import { nodeOf, readAgent } from './names.ts'
 import { ALG, parseCommit } from './pq.ts'
 import { readMandate, readOwner, type MandateView, type OwnerView } from './read.ts'
-
-export const V2_KEYS = {
-  vault: 'agent-vault', // eip155:<chainId>:<vault address>
-  // the owner binding on the agent name itself, for agents whose parent already speaks for a v1 owner
-  ownerV2: 'agent-owner-v2',
-} as const
 
 export const vaultRecord = (chainId: number, vault: Address) => `eip155:${chainId}:${vault.toLowerCase()}`
 
@@ -54,18 +47,11 @@ export async function verifyAgentV2(i: VerifyV2Input): Promise<VerdictV2> {
   const network = networkOf(pqChainId)
   const ens = i.ens ?? (createPublicClient({ chain: sepolia, transport: http(i.sepoliaRpcUrl) }) as PublicClient)
   const pq = i.pq ?? (createPublicClient({ chain: network.chain, transport: readTransport(pqChainId, i.pqRpcUrl) }) as PublicClient)
-  const name = normalize(i.name)
-  const parent = name.split('.').slice(1).join('.')
-  const text = (n: string, key: string) => ens.getEnsText({ name: n, key, universalResolverAddress: UNIVERSAL_RESOLVER }).catch(() => null)
   const now = i.now ?? Math.floor(Date.now() / 1000)
 
-  const [commitRaw, vaultRaw, parentOwner, ownOwner, context] = await Promise.all([
-    text(name, KEYS.pq),
-    text(name, V2_KEYS.vault),
-    text(parent, KEYS.owner),
-    text(name, V2_KEYS.ownerV2),
-    text(name, KEYS.context),
-  ])
+  // an ERC-8004 name may live on another chain than the vault it points at
+  const onChain = (id: number) => (id === pqChainId ? pq : (i.elsewhere?.find((e) => e.deployment.chainId === id)?.pub ?? (createPublicClient({ chain: networkOf(id).chain, transport: readTransport(id) }) as PublicClient)))
+  const { name, parent, commit: commitRaw, vault: vaultRaw, owners, context } = await readAgent(i.name, ens, onChain)
   const commit = parseCommit(commitRaw)
   // the vault's agentId is the keyId of the agent's ML-DSA-87 key
   const agentId = commit?.alg === ALG ? commit.keyId : null
@@ -86,15 +72,15 @@ export async function verifyAgentV2(i: VerifyV2Input): Promise<VerdictV2> {
 
   const amount = i.amount ?? 0n
   const same = (a: string | null, b: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase()
-  const bound = !!mandate && mandate.nameNode === namehash(name) && (same(parentOwner, ownerId) || same(ownOwner, ownerId))
+  const bound = !!mandate && mandate.nameNode === nodeOf(name) && owners.some((o) => same(o, ownerId))
   const left = mandate ? mandate.cap - mandate.spent : 0n
   const tierLeft = owner ? owner.dailyLimit - owner.spentToday : 0n
 
   const checks: Check[] = [
-    { id: 'name', ok: !!commitRaw && !!vaultRaw, label: 'Name publishes a post-quantum key and a vault', detail: commitRaw ?? 'no agent-pq-key record' },
+    { id: 'name', ok: !!commitRaw && !!vaultRaw, label: 'Name publishes a post-quantum key and a vault', detail: commitRaw ?? 'no agent key published' },
     { id: 'key', ok: !!agentId && registered, label: 'ML-DSA-87 key is registered on-chain', detail: agentId ? `${agentId.slice(0, 10)}…` : commit ? `alg ${commit.alg} is not ${ALG}` : undefined },
     { id: 'vault', ok: same(vaultRaw, vaultRecord(pqChainId, i.vault)), label: 'Its vault is the one this merchant trusts', detail: vaultRaw ?? undefined },
-    { id: 'binding', ok: bound, label: 'The owner who signed the mandate vouches for this name', detail: mandate && mandate.nameNode !== namehash(name) ? 'mandate was signed for another name' : undefined },
+    { id: 'binding', ok: bound, label: 'The owner who signed the mandate vouches for this name', detail: mandate && mandate.nameNode !== nodeOf(name) ? 'mandate was signed for another name' : undefined },
     { id: 'mandate', ok: !!mandate && !mandate.revoked && mandate.expiry > now, label: 'Mandate is active', detail: mandate ? (mandate.revoked ? 'revoked' : new Date(mandate.expiry * 1000).toISOString()) : 'no mandate in the vault' },
   ]
   if (i.merchantId) checks.push({ id: 'merchant', ok: allowedMerchant, label: 'This merchant is on the mandate' })

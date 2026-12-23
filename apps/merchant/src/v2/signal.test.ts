@@ -22,8 +22,10 @@ const { v2 } = await import('@agentag/core')
 const { payOnceV2 } = await import('agent/v2')
 const { v2Routes } = await import('./routes.ts')
 const { setForTests } = await import('./state.ts')
-const { settleDue } = await import('./signal.ts')
-const { getTab, recordOpen, recordVoucher } = await import('./tabs-db.ts')
+const { tabs } = await import('./signal.ts')
+const { tabDb } = await import('./tabs-db.ts')
+const settleDue = (o: { all?: boolean } = {}) => tabs().settleDue(o)
+const getTab = tabDb.get
 
 type Store = ReturnType<typeof v2.memoryTabStore>
 const NAME = 'pq.agentag.eth'
@@ -126,7 +128,7 @@ test('after the merchant collects a tab, the next call opens a new one instead o
 test('expired tabs are refunded to the agent, once', async () => {
   const id = `0x${'ee'.repeat(32)}` as Hex
   vault.set(id, { amount: 5n, settled: false })
-  await recordOpen({ tabId: id, chainId: 84532, vault: AT().vault, sessionKey: '0x', agentId: id, merchantId: id, amount: 5n, expiry: Math.floor(Date.now() / 1000) - 3600, openTx: null })
+  await tabDb.open({ tabId: id, chainId: 84532, vault: AT().vault, sessionKey: '0x', agentId: id, merchantId: id, amount: 5n, expiry: Math.floor(Date.now() / 1000) - 3600, openTx: null })
   await settleDue()
   await settleDue()
   assert.equal(count('refundTab'), 1)
@@ -170,7 +172,7 @@ test('two calls racing with the same voucher: one is paid', async () => {
   const paid = both.filter((r) => r.status === 200).length
   const after = (await getTab(t.tabId))!
   assert.equal((after.cumulative - t.cumulative) / 1_000n + BigInt(count('openTab') - 1), BigInt(paid))
-  assert.equal(await recordVoucher(t.tabId, after.cumulative, '0x00'), false)
+  assert.equal(await tabDb.voucher(t.tabId, after.cumulative, '0x00'), false)
 })
 
 test('no agent is 401, a signature for another path is 403', async () => {

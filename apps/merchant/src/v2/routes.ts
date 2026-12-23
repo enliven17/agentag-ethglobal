@@ -3,7 +3,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { keccak256, toHex } from 'viem'
 import { toJSON, v2 } from '@agentag/core'
 import { V2_CONFIG } from 'setup/v2/config'
-import { offer, settleDue, signal } from './signal.ts'
+import { signal, tabs } from './signal.ts'
 import { chain, chainFrom, chainIds, deployment, enabled, explorer, merchant, verify } from './state.ts'
 import { lab } from './lab.ts'
 import { create } from './create.ts'
@@ -51,13 +51,13 @@ v2Routes.get('/', (_req, res) => {
 
 v2Routes.get('/verify', wrap(async (req, res) => {
   const name = String(req.query.name ?? '')
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(name)) return res.status(400).json({ error: 'name required' })
+  if (!v2.isAgentName(name)) return res.status(400).json({ error: 'name required' })
   const chainId = chainFrom(req.query.chain)
   if (!chainId) return res.status(400).json({ error: 'this merchant is not on that chain' })
   res.type('json').send(toJSON({ verdict: await verify(name, BigInt(String(req.query.amount ?? V2_CONFIG.price)), chainId) }))
 }))
 
-v2Routes.get('/signal', wrap(offer))
+v2Routes.use('/signal', (req, res, next) => tabs().middleware(req, res, next))
 v2Routes.post('/signal', wrap(signal))
 
 // a merchant flags an owner on-chain; two distinct merchants start the challenge window
@@ -83,7 +83,7 @@ v2Routes.post('/report', wrap(async (req, res) => {
 // Vercel cron calls with GET and the same bearer token
 const closeDue = wrap(async (req, res) => {
   if (!authorized(req, 'CRON_SECRET')) return res.status(401).end()
-  const { settled, failed } = await settleDue({ all: true })
+  const { settled, failed } = await tabs().settleDue({ all: true })
   res.json({ settled: settled.map((x) => explorer(x.tx, x.chainId)), failed })
 })
 v2Routes.get('/tabs/close', closeDue)
