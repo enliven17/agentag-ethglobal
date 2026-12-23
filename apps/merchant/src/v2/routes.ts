@@ -36,7 +36,7 @@ v2Routes.get('/', (_req, res) => {
     price: V2_CONFIG.price.toString(),
     tabAmount: V2_CONFIG.tabAmount.toString(),
     // the fields above describe the first chain; every chain this merchant takes payment on is here
-    chains: chainIds().map((id) => ({ ...deployment(id), chain: `eip155:${id}`, name: v2.networkOf(id).name, symbol: v2.SYMBOL, decimals: v2.DECIMALS, asset: v2.networkOf(id).usdc, price: V2_CONFIG.price.toString(), tabAmount: V2_CONFIG.tabAmount.toString() })),
+    chains: chainIds().map((id) => ({ ...deployment(id), chain: `eip155:${id}`, name: v2.networkOf(id).name, explorer: v2.networkOf(id).explorer, symbol: v2.SYMBOL, decimals: v2.DECIMALS, asset: v2.networkOf(id).usdc, price: V2_CONFIG.price.toString(), tabAmount: V2_CONFIG.tabAmount.toString() })),
     endpoints: {
       'GET /v2/signal': '402 with the agentag-tab terms',
       'POST /v2/signal': 'paid per call: body {agent: {name, ts, sig, key}, payment}',

@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <b>Identity before payment for AI agents.</b><br />
-  ENS names the agent. A passkey proves the owner. A mandate sets the limits. Hedera keeps the record.<br />
-  Every request is signed twice, once with a post-quantum key.
+  <b>Know whose agent is paying you, on any chain.</b><br />
+  Infrastructure for merchants that sell to AI agents. One check answers who owns the agent,<br />
+  what it may spend, and whether that owner was banned anywhere.
 </p>
 
 <p align="center">
@@ -51,7 +51,7 @@ Two reports from different merchants ban the owner, and every agent they own is 
 
 A complete testnet demo, built for ETHGlobal. v1 (Sepolia and Hedera testnet) and v2 (Base Sepolia) both run on the live merchant.
 
-- **Tested:** 129 contract tests, plus the core, guard, merchant and setup suites (`pnpm test`). The full v2 story ran against the live merchant on 19 December 2026. The tab fixes of 22 December were tested on Base Sepolia from a local merchant before they were deployed.
+- **Tested:** 140 contract tests, plus the core, guard, merchant and setup suites (`pnpm test`). The full v2 story ran against the live merchant on 19 December 2026. The tab fixes of 22 December were tested on Base Sepolia from a local merchant before they were deployed.
 - **Not tested yet:** `/v2/create` with a real device passkey. It was tested with a simulated PRF output, and it needs a passkey provider that supports the WebAuthn PRF extension.
 - **Not for real funds.** The contracts and the ML-DSA library have had no independent audit, the attester is a stand-in, and the relayer, governor and merchant keys are plain environment variables.
 
@@ -111,14 +111,16 @@ app.use('/paid', agentag({ mandateAddress, topicId, host: 'shop.example', amount
 
 `payerIsAgent()` ties the Hedera payer to the verified agent in an `onAfterVerify` hook. See [packages/guard/README.md](packages/guard/README.md).
 
-## v2: bonded owners, an enforced mandate, tabs, all ML-DSA-87
+## v2: bonded owners, enforced mandates and USDC tabs, on several chains
 
-v1 checks identity at the merchant. v2 closes the two gaps that leaves: owners cost nothing to create, and a mandate only binds the merchants that choose to check it. v2 runs **next to v1** (under `/v2` on the merchant and the site); nothing in v1 changed. Every authorising signature in v2 is **ML-DSA-87** (FIPS 204, CNSA 2.0), verified on-chain with [skalenetwork/mldsa-solidity](https://github.com/skalenetwork/mldsa-solidity). No secp256k1 or P-256 signature moves value, issues a mandate or bans anyone. See [docs/decisions/0001-pq-verifier.md](docs/decisions/0001-pq-verifier.md).
+v1 checks identity at the merchant. v2 closes the two gaps that leaves: owners cost nothing to create, and a mandate only binds the merchants that choose to check it. v2 runs **next to v1** (under `/v2` on the merchant and the site); nothing in v1 changed. Everything that carries authority in v2 (bonds, mandates, revocations, withdrawals, reports, bans) is signed with **ML-DSA-87** (FIPS 204, CNSA 2.0), verified on-chain with [skalenetwork/mldsa-solidity](https://github.com/skalenetwork/mldsa-solidity). Small payments are signed with a secp256k1 session key that the owner names in the mandate; it can pay merchants on the mandate, within the cap and the daily limit, and nothing else. See [the verifier decision](docs/decisions/0001-pq-verifier.md) and [the session key decision](docs/decisions/0002-usdc-and-session-keys.md).
 
 - **OwnerRegistry.** Owners post a bond to enroll and wait a day to unbond. Governor-approved, bonded merchants report owners. Two distinct reports open a two-minute challenge window. If the owner appeals, the governor decides: an upheld report bans the owner and slashes the bond, while an overturned one costs each reporter part of its own bond. With no appeal, anyone can finalize the ban, and the bond is split between the reporters.
 - **Trust tiers, on-chain.** A new owner starts at tier 0 with a small daily limit. An hour of history, two merchants and three paid tabs reach tier 1; an attestation (with a nullifier that is banned along with the owner) or a large bond reaches tier 2. The registry charges every new tab against that day's limit.
 - **MandateVault.** Holds the agent's funds. The agent consents to its owner once. A mandate has a cap, an expiry and a merchant allowlist, and reissuing it starts a new epoch. The vault refuses anything outside it before money moves.
-- **Tabs.** Instead of one transaction per call, one on-chain `openTab` locks money for one merchant, and each call is paid with an off-chain ML-DSA-87 voucher for the running total. A tab lasts up to 23 hours. The merchant closes it with the last voucher (at once when it is full, otherwise by a daily cron), and the rest goes back to the vault; a tab that expires uncollected is refunded to the agent. If a response is lost and the two sides disagree on the total, the agent takes the merchant's figure, but never one above what it signed itself. Payment is x402-shaped: `GET /v2/signal` answers 402 with the `agentag-tab` terms, and the paid call is a `POST` with the signatures in the body, since a 4.6 KB ML-DSA-87 signature doesn't fit in HTTP headers.
+- **Tabs.** Instead of one transaction per call, one on-chain `openTab` locks money for one merchant, and each call is paid in USDC with an off-chain voucher for the running total. A tab lasts up to 23 hours. The merchant closes it with the last voucher (at once when it is full, otherwise by a daily cron), and the rest goes back to the vault; a tab that expires uncollected is refunded to the agent. If a response is lost and the two sides disagree on the total, the agent takes the merchant's figure, but never one above what it signed itself. Payment is x402-shaped: `GET /v2/signal` answers 402 with the `agentag-tab` terms, and the paid call is a `POST` with the signatures in the body, since a 4.6 KB ML-DSA-87 signature doesn't fit in HTTP headers.
+- **Names.** An agent is named by ENS, or by its ERC-8004 entry on any chain we know (`eip155:43113:371`). The owner signs the mandate for that exact name.
+- **One middleware.** [`@agentag/guard/tabs`](packages/guard/README.md) is the whole paid endpoint. Our own merchant runs on it.
 - **Owner key from the passkey.** On [/v2/create](https://agentag-eth.vercel.app/v2/create), the browser gets the passkey's WebAuthn PRF output and derives the owner's ML-DSA-87 key with HKDF. That key signs the bond, the mandate and the revocation, and it never leaves the page.
 - **verifyAgentV2.** The merchant's check, in order: `name`, `key` (registered on-chain), `vault`, `binding` (the mandate was signed for this name by the owner the name points to), `mandate`, `merchant`, `budget`, `owner` (bonded, not banned) and `tier`.
 

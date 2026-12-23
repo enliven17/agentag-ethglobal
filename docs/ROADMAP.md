@@ -1,6 +1,6 @@
 # Roadmap: multichain, starting with Avalanche
 
-Written 23 December 2026. Work happens on the `feat/avalanche` branch; `main` and the live services stay as they are until a phase is finished and tested.
+Written 23 December 2026. Each phase is built on its own branch and reaches `main` and the live services when it is finished and tested.
 
 **Goal.** One answer for merchants that sell to AI agents: *should I take this agent's money, and has its owner been banned?* On whatever chain the agent pays from. Avalanche is added next to Base, not instead of it.
 
@@ -17,29 +17,25 @@ Written 23 December 2026. Work happens on the `feat/avalanche` branch; `main` an
 
 Done when: the full lab passes on Fuji, Base still passes, and an owner banned on one chain is refused on the other.
 
-## Phase 2: USDC
+## Phase 2: USDC (code done)
 
-x402 commerce is priced in USDC, and nobody quotes in AVAX or ETH. The vault holds an ERC-20, chosen at deployment; bonds are in the same token.
+x402 commerce is priced in USDC, and nobody quotes in AVAX or ETH. Bonds and payments are in USDC, with the same amounts on every chain.
+
+**Status, 23 December:** written, tested, and rehearsed on forks of Fuji and Base Sepolia with the real USDC contract, on the `feat/usdc-session` branch. Waiting for test USDC to deploy.
 
 Done when: a lab run on Fuji bonds, pays, slashes and refunds in USDC.
 
-## Phase 3: signatures that make sense at mainnet prices
+## Phase 3: signatures that make sense at mainnet prices (code done)
 
-Measured on C-Chain on 22 December 2026 (7.5 gwei, AVAX $5.63): opening a tab costs about $0.24 and registering a key about $1.14 with ML-DSA-87. That cannot carry payments of a few cents.
+Opening a tab went from 5.6M gas to 235k: from about $0.24 to about $0.01 on C-Chain at December prices. A session key named in the mandate signs small payments; ML-DSA-87 keeps everything that carries authority. See [decision 0002](decisions/0002-usdc-and-session-keys.md). It ships with phase 2.
 
-- Everyday signatures (open a tab, vouchers, requests) use a cheap session key.
-- ML-DSA-87 stays where it is rare and matters most: the owner's bond, issuing and revoking mandates, naming the session key.
-- When a chain ships an ML-DSA precompile, only the verifier contract changes. Ava Labs published a [draft](https://github.com/ava-labs/libevm/pull/329) on 7 December 2026, with no activation date.
+Left: registering a key still costs about $1.14, once per owner and per agent. Ava Labs published a [draft ML-DSA precompile](https://github.com/ava-labs/libevm/pull/329) on 7 December 2026, with no activation date.
 
-**This changes a standing decision** ("every authorising signature in v2 is ML-DSA-87"), so it needs the owner's yes before work starts.
+## Phase 4: fit the ecosystem (partly done)
 
-Done when: opening a tab costs under $0.01 on C-Chain at the prices above.
-
-## Phase 4: fit the ecosystem
-
-- Identity from ERC-8004, which is on both chains, so an agent without an ENS name can be checked too.
-- Bans and clean payments written back as ERC-8004 feedback, readable without us.
-- `@agentag/guard` for v2: one line in a merchant's server, published to npm.
+- **Done:** agents can be named by their ERC-8004 entry on any known chain, so ENS is optional.
+- **Done:** `@agentag/guard/tabs`, the whole paid endpoint as one middleware, installed and run in a project outside this repository.
+- **Left:** publishing to npm (needs the `@agentag` scope and a license), a way for a new merchant to enroll without us, and writing bans back as ERC-8004 feedback.
 
 Done when: a merchant we did not write takes a payment using only the published package and its README.
 
@@ -57,6 +53,7 @@ Only after an independent audit of the contracts and the ML-DSA library, managed
 
 | For | What |
 | --- | --- |
-| Phase 2 | Test USDC on Fuji (Circle's faucet) |
-| Phase 3 | Yes or no to the signature change |
+| Phase 2 | Test USDC for the relayer on Fuji and Base Sepolia (faucet.circle.com) |
+| Phase 4 | An npm account that owns `@agentag`, and a license for the repository |
+| Site | A new Vercel home: the project that served it is gone |
 | Phase 5 | Conversations with merchants, and the grant application |

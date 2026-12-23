@@ -10,8 +10,8 @@ Read [docs/STATUS.md](docs/STATUS.md) next: what is live, what is untested, what
 | --- | --- | --- |
 | Chains | ENS and AgentMandate on Sepolia, payments and reports on Hedera testnet | ENS on Sepolia, contracts on the chains in `packages/core/src/v2/networks.ts`: Base Sepolia (84532), Avalanche Fuji (43113) |
 | Owner key | passkey, P-256 | ML-DSA-87, derived in the browser from the passkey's PRF output |
-| Agent signature | secp256k1 plus ML-DSA-65, in headers | ML-DSA-87 only, in the POST body |
-| Payment | x402 `exact`, HBAR | x402-shaped `agentag-tab` vouchers, in the chain's own coin |
+| Agent signature | secp256k1 plus ML-DSA-65, in headers | requests ML-DSA-87, in the POST body; tabs and vouchers a secp256k1 session key named in the mandate |
+| Payment | x402 `exact`, HBAR | x402-shaped `agentag-tab` vouchers, in USDC |
 | Mandate enforced by | the merchant | the vault that holds the money |
 | Bans | reports on an HCS topic | OwnerRegistry: reports, 120 s to appeal, bond slashed |
 | Code | `packages/core/src/*.ts`, `apps/merchant/src/*.ts` | the `v2/` folder next to each of those, `apps/web/app/v2` |
@@ -26,12 +26,12 @@ apps/merchant   Express x402 merchant. app.ts is v1; src/v2 is everything under 
 apps/agent      paying clients: src/pay.ts (v1), src/v2/pay.ts (payOnceV2)
 apps/setup      keys, on-chain bring-up, e2e and soak, v2 deploy and demo scripts
 packages/core   verifyAgent, reputation, trust, ENS helpers; src/v2: verifyAgentV2, tabs, digests, chain
-packages/guard  @agentag/guard, the v1 check as Express middleware
+packages/guard  @agentag/guard, the v1 check; @agentag/guard/tabs, the whole v2 paid endpoint
 contracts       Foundry: AgentMandate (v1), src/v2: OwnerRegistry, MandateVault, MLDSAVerifier
 docs/decisions  why the ML-DSA verifier and the chain were chosen
 ```
 
-Where to start in v2: `packages/core/src/v2/verify.ts` (the nine checks, plus `elsewhere` when the merchant is on several chains), `packages/core/src/v2/tab.ts` (payment scheme, both sides), `apps/merchant/src/v2/signal.ts` (the paid endpoint and settlement).
+Where to start in v2: `packages/core/src/v2/verify.ts` (the nine checks, plus `elsewhere` when the merchant is on several chains), `packages/core/src/v2/tab.ts` (payment scheme, both sides), `packages/guard/src/tabs.ts` (the paid endpoint and settlement; the merchant only plugs in its database).
 
 ## Commands
 
@@ -72,7 +72,7 @@ A local merchant with `DATABASE_URL` set shares the production database.
 
 ## Deploying
 
-- **Site:** every push to `main` deploys https://agentag-eth.vercel.app through GitHub.
+- **Site:** it had deployed itself on every push to `main`, from a teammate's Vercel project that no longer exists. See docs/STATUS.md.
 - **Merchant:** not connected to GitHub. Run `vercel deploy --prod --yes` from the **repo root** (that folder is linked; `apps/merchant` is not). This changes the live service, so ask first.
 - The merchant's Vercel account is on Hobby: a cron may run at most once a day, or the deploy fails.
 - New merchant variables must be added to its Vercel project before the deploy.
@@ -89,4 +89,6 @@ A local merchant with `DATABASE_URL` set shares the production database.
 - **Tab totals can drift** after a lost response. The merchant's refusal carries `tab`, and the agent corrects itself with `resyncTab`. It must never accept a total above what it signed.
 - **Rate limits:** the labs and `/v2/create/start` allow one start per visitor every 2 minutes, and failed starts count.
 - **A ban must hold on every chain.** Registries are separate, but an owner's key id is the same on all of them. Anything that decides whether to serve an agent goes through `verify` in `apps/merchant/src/v2/state.ts`, which asks every configured registry and refuses when one can't be read. Reads fall back to other RPCs (`readTransport`); sends never do, so a transaction can't go out twice.
+- **The vault, the merchant and the client must agree on what a valid voucher is.** The vault rejects high-s signatures, so `verifySession` does too; otherwise a merchant would serve calls it can never collect.
+- **`TabDb.due` in the merchant's SQL repeats `isDue` in the guard.** Change both.
 - **v2 owner binding:** `pq.agentag.eth` sits under a v1 owner, so its v2 owner is in its own `agent-owner-v2` record. Other v2 agents use the parent's `agent-owner`.

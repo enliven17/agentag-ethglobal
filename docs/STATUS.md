@@ -4,12 +4,14 @@ Last updated: 23 December 2026. Keep this file short and current: update it when
 
 ## Where the project stands
 
-A complete testnet demo, built for ETHGlobal; the hackathon is over. v1 and v2 are both deployed. v2 is being made multichain on the `feat/avalanche` branch, following [ROADMAP.md](ROADMAP.md); `main` and the live services don't have it yet.
+A testnet product being turned from a hackathon demo into multichain infrastructure for merchants, following [ROADMAP.md](ROADMAP.md).
 
-**Phase 1 is done on testnet:** v2 is deployed on Fuji, the full lab passed there from a local merchant, Base still works, and an owner reported on Fuji was refused on Base. **Next:** merge to `main`; then add the five `V2_43113_*` variables to the merchant's Vercel project and deploy it, which turns the chain choice on in the v2 lab and create pages. The `/v2` overview and the docs page still describe Base Sepolia only.
-
-- Site: https://agentag-eth.vercel.app (v2 at `/v2`, `/v2/lab`, `/v2/create`)
+- **`main`, live on the merchant:** v1, and v2 on Base Sepolia and Avalanche Fuji, paying in each chain's own coin.
+- **`feat/usdc-session`, not deployed:** v2 in USDC with session keys, `@agentag/guard/tabs`, ERC-8004 names, new `/v2` page. It uses new contracts. Rehearsed on forks of both chains.
+- **The site is down.** https://agentag-eth.vercel.app answers DEPLOYMENT_NOT_FOUND since some time after 22 December: the Vercel project that served it, in a teammate's account, is gone or disconnected. Pushes no longer deploy it.
 - Merchant: https://agentag-merchant.vercel.app (v2 under `/v2`)
+
+**To ship the branch:** get test USDC for the relayer on both chains; settle the open tabs (`POST /v2/tabs/close`); rename the old `V2_*` registry and vault lines in `.env`; run `pnpm v2:deploy` for each chain; put the addresses in `DEPLOYMENTS` (`packages/core/src/v2/networks.ts`), the README and here; update the six Vercel variables; merge; deploy the merchant; run `pnpm v2:demo` on both chains. The deploy also moves the ENS records of `pq` and `avax.agentag.eth`, so the old live v2 stops recognising them until the new merchant is up.
 
 ## Live on testnet
 
@@ -42,5 +44,5 @@ Every other address is in the README under Deployments. On **Base**, `0xe2d1…f
 ## Decided, don't reopen without the owner
 
 - v1 stays. The original plan's last step, deleting it, was dropped.
-- Every authorising signature in v2 is ML-DSA-87. The roadmap proposes changing this in phase 3; it needs a yes first.
-- Small values everywhere: a 0.0001 ETH bond and 0.0000001 ETH per call. The constants are in `apps/setup/src/v2/config.ts`; registry settings are fixed at deployment.
+- ML-DSA-87 signs everything that carries authority in v2; a limited session key signs small payments ([0002](decisions/0002-usdc-and-session-keys.md)).
+- Small values everywhere: on the branch, a 0.10 USDC bond and 0.001 USDC per call. The constants are in `apps/setup/src/v2/config.ts`; registry settings are fixed at deployment.

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { MERCHANT_URL } from './PayDemo'
 
-export type MerchantChain = { chainId: number; name: string; symbol: string }
+export type MerchantChain = { chainId: number; name: string; symbol: string; explorer?: string; verifier?: string; registry?: string; vault?: string }
 // what the merchant ran on before it took payment on several chains
 export const BASE_SEPOLIA: MerchantChain = { chainId: 84532, name: 'Base Sepolia', symbol: 'USDC' }
 
@@ -38,6 +38,28 @@ export function ChainPicker({ chains, chain, pick, disabled }: { chains: Merchan
         >
           {c.name}
         </button>
+      ))}
+    </div>
+  )
+}
+
+// the merchant's own answer, so the page can't fall behind a deployment
+export function ChainContracts() {
+  const { chains } = useMerchantChains()
+  const known = chains.filter((c) => c.registry && c.explorer)
+  if (!known.length) return <p className="mt-5 text-sm text-ink-2">Asking the merchant where it runs…</p>
+  return (
+    <div className="mt-5 grid gap-3 lg:grid-cols-2">
+      {known.map((c) => (
+        <div key={c.chainId} className="px space-y-3 bg-deep p-6">
+          <h3 className="text-lg font-semibold text-white">{c.name}</h3>
+          {([['OwnerRegistry', c.registry], ['MandateVault', c.vault], ['ML-DSA-87 verifier', c.verifier]] as const).map(([label, address]) => (
+            <a key={label} href={`${c.explorer}/address/${address}`} target="_blank" rel="noreferrer" className="block text-sm hover:text-white">
+              <span className="text-ink-2">{label}</span>
+              <span className="block break-all font-mono text-xs text-pastel">{address}</span>
+            </a>
+          ))}
+        </div>
       ))}
     </div>
   )
