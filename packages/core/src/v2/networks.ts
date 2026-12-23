@@ -46,4 +46,7 @@ export const deploymentsFromEnv = (env: Env = process.env): Deployment[] =>
   [DEFAULT_CHAIN, ...Object.keys(NETWORKS).map(Number).filter((id) => id !== DEFAULT_CHAIN)].flatMap((id) => deploymentFromEnv(env, id) ?? [])
 
 // Where agentag runs, for merchants that install the guard. The first is the default chain.
-export const DEPLOYMENTS: Deployment[] = []
+export const DEPLOYMENTS: Deployment[] = [
+  { chainId: 84532, verifier: '0x4974927d9f01364aa83cdf3efd4c86f490d0acfa', registry: '0xce9301f523394d4e99b8a3afd1ed4162484534dd', vault: '0xd3bc904a18dd162373f3bfc2a254cd55ec105190' },
+  { chainId: 43113, verifier: '0x0ca4742a35d95fe25de464af5bab4d35cde3bc7c', registry: '0x07b3bc6254b9423f1a8198b92eebfc533da15b79', vault: '0xa4cc39ecdccb91e414a174fd8e0ddcf2aca4f60e' },
+]
