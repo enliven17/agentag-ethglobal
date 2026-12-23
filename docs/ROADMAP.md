@@ -54,5 +54,4 @@ Only after an independent audit of the contracts and the ML-DSA library, managed
 | For | What |
 | --- | --- |
 | Phase 4 | An npm account that owns `@agentag`, and a license for the repository |
-
 | Phase 5 | Conversations with merchants, and the grant application |
