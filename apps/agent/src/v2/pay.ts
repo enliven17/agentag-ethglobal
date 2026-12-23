@@ -1,6 +1,6 @@
 // The v2 agent: every paid request is signed with ML-DSA-87 only, and a 402 is answered with a tab
 // voucher instead of a fresh on-chain payment. Tabs are remembered per merchant in `store`.
-import { createPublicClient, http, keccak256, toHex, type Hex, type PublicClient } from 'viem'
+import { createPublicClient, keccak256, toHex, type Hex, type PublicClient } from 'viem'
 import { v2 } from '@agentag/core'
 import type { PayResult } from '../pay.ts'
 
@@ -40,7 +40,7 @@ export async function payOnceV2(keys: AgentKeysV2, target: URL, opts: PayV2Optio
   const offer = (await body(first)) as { accepts?: v2.TabRequirements[] }
   const req = offer.accepts?.find((a) => a.scheme === v2.TAB_SCHEME && a.extra.chainId === (opts.chainId ?? v2.DEFAULT_CHAIN))
   if (!req) return { status: 402, body: offer, payment: null }
-  const client = opts.client ?? (createPublicClient({ chain: v2.networkOf(req.extra.chainId).chain, transport: http(opts.pqRpcUrl || v2.networkOf(req.extra.chainId).rpc) }) as PublicClient)
+  const client = opts.client ?? (createPublicClient({ chain: v2.networkOf(req.extra.chainId).chain, transport: v2.readTransport(req.extra.chainId, opts.pqRpcUrl) }) as PublicClient)
   const hostOk = await (opts.checkMerchantHost ?? ((r, h) => registryHostMatches(client, r, h)))(req, target.hostname)
   if (!hostOk) throw new Error(`merchant ${req.extra.merchantId.slice(0, 10)}… is not registered for ${target.hostname}`)
 

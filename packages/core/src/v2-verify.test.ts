@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { namehash, type Hex, type PublicClient } from 'viem'
-import { checkRequest, deploymentsFromEnv, pqKeys, signRequest, verifyAgentV2, vaultRecord, type VerifyV2Input } from './v2/index.ts'
+import { createPublicClient, namehash, type Hex, type PublicClient } from 'viem'
+import { createServer } from 'node:http'
+import { checkRequest, deploymentsFromEnv, NETWORKS, readTransport, pqKeys, signRequest, verifyAgentV2, vaultRecord, type VerifyV2Input } from './v2/index.ts'
 
 const registry = '0x00000000000000000000000000000000000000a1'
 const vault = '0x00000000000000000000000000000000000000a2'
@@ -126,4 +127,19 @@ test('deployments from env: Base keeps its plain names, other chains carry their
   assert.deepEqual(deploymentsFromEnv(base).map((d) => d.chainId), [84532])
   assert.deepEqual(deploymentsFromEnv({ ...base, V2_43113_VAULT: '0x6' }).map((d) => d.chainId), [84532])
   assert.deepEqual(deploymentsFromEnv({ ...base, V2_43113_VERIFIER: '0x4', V2_43113_REGISTRY: '0x5', V2_43113_VAULT: '0x6' }).map((d) => [d.chainId, d.vault]), [[84532, '0x3'], [43113, '0x6']])
+})
+
+test('reads move to a backup when the first RPC is down, but not away from one the operator chose', async () => {
+  const server = createServer((_q, r) => r.setHeader('content-type', 'application/json').end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: '0x7b' })))
+  await new Promise<void>((r) => server.listen(0, () => r()))
+  const up = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+  const was = { ...NETWORKS[43113] }
+  Object.assign(NETWORKS[43113], { rpc: 'http://127.0.0.1:9', backups: [up] })
+  try {
+    assert.equal(await createPublicClient({ transport: readTransport(43113) }).getBlockNumber(), 123n)
+    await assert.rejects(createPublicClient({ transport: readTransport(43113, 'http://127.0.0.1:19') }).getBlockNumber())
+  } finally {
+    Object.assign(NETWORKS[43113], was)
+    server.close()
+  }
 })

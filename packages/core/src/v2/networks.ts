@@ -1,13 +1,13 @@
 // The chains v2 can live on. Adding one means a row here and a `pnpm v2:deploy --chain <id>`.
-import type { Address, Chain } from 'viem'
+import { fallback, http, type Address, type Chain, type Transport } from 'viem'
 import { avalancheFuji, baseSepolia } from 'viem/chains'
 
-export type Network = { chain: Chain; name: string; rpc: string; explorer: string; symbol: string }
+export type Network = { chain: Chain; name: string; rpc: string; backups: string[]; explorer: string; symbol: string }
 export const NETWORKS: Record<number, Network> = {
   // sepolia.base.org is load balanced: a transaction sent to one node was sometimes never
   // propagated, and nodes disagree on the pending nonce. PublicNode has been consistent.
-  [baseSepolia.id]: { chain: baseSepolia, name: 'Base Sepolia', rpc: 'https://base-sepolia-rpc.publicnode.com', explorer: 'https://sepolia.basescan.org', symbol: 'ETH' },
-  [avalancheFuji.id]: { chain: avalancheFuji, name: 'Avalanche Fuji', rpc: 'https://api.avax-test.network/ext/bc/C/rpc', explorer: 'https://build.avax.network/explorer/fuji/c-chain', symbol: 'AVAX' },
+  [baseSepolia.id]: { chain: baseSepolia, name: 'Base Sepolia', rpc: 'https://base-sepolia-rpc.publicnode.com', backups: ['https://base-sepolia.gateway.tenderly.co', 'https://base-sepolia.drpc.org'], explorer: 'https://sepolia.basescan.org', symbol: 'ETH' },
+  [avalancheFuji.id]: { chain: avalancheFuji, name: 'Avalanche Fuji', rpc: 'https://api.avax-test.network/ext/bc/C/rpc', backups: ['https://avalanche-fuji-c-chain-rpc.publicnode.com', 'https://avalanche-fuji.drpc.org'], explorer: 'https://build.avax.network/explorer/fuji/c-chain', symbol: 'AVAX' },
 }
 export const DEFAULT_CHAIN = baseSepolia.id
 
@@ -15,6 +15,14 @@ export function networkOf(chainId: number): Network {
   const n = NETWORKS[chainId]
   if (!n) throw new Error(`v2 does not know chain ${chainId}`)
   return n
+}
+// For reads: the backups answer when the first RPC doesn't. A merchant on several chains asks all of
+// them about an owner, so one chain's RPC going down must not stop payments on the others.
+// An RPC the operator chose is used alone.
+export function readTransport(chainId: number, chosen?: string): Transport {
+  const n = networkOf(chainId)
+  const urls = chosen && chosen !== n.rpc ? [chosen] : [n.rpc, ...n.backups]
+  return fallback(urls.map((u) => http(u, { timeout: 12_000, retryCount: 1 })))
 }
 export const txUrl = (chainId: number, hash: string) => `${NETWORKS[chainId]?.explorer ?? ''}/tx/${hash}`
 

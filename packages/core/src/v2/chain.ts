@@ -5,7 +5,7 @@ import { createPublicClient, createWalletClient, http, type Abi, type Address, t
 import { privateKeyToAccount } from 'viem/accounts'
 import { mandateVaultAbi, ownerRegistryAbi, pqVerifierAbi } from './abi.ts'
 import { actionDigest, fieldsFor } from './digests.ts'
-import { DEFAULT_CHAIN, networkOf, type Deployment } from './networks.ts'
+import { DEFAULT_CHAIN, networkOf, readTransport, type Deployment } from './networks.ts'
 import { keyIdOf } from './pq.ts'
 
 export type PqCall = { address: Address; abi: Abi; functionName: string; args: readonly unknown[]; value?: bigint; gas?: bigint }
@@ -18,8 +18,9 @@ export type NonceStore = { get(): Promise<number>; set(n: number): Promise<void>
 export function createPqChain(opts: { privateKey: Hex; chainId?: number; rpcUrl?: string; lock?: <T>(fn: () => Promise<T>) => Promise<T>; nonces?: NonceStore }) {
   const account = privateKeyToAccount(opts.privateKey)
   const network = networkOf(opts.chainId ?? DEFAULT_CHAIN)
+  // sends go to one node only: a second node could accept a transaction the first already has
   const transport = http(opts.rpcUrl || network.rpc, { timeout: 60_000, retryCount: 3 })
-  const pub = createPublicClient({ chain: network.chain, transport }) as PublicClient
+  const pub = createPublicClient({ chain: network.chain, transport: readTransport(network.chain.id, opts.rpcUrl) }) as PublicClient
   const wallet = createWalletClient({ chain: network.chain, transport, account })
   // without a shared lock (one process), a promise chain keeps nonces in order
   let queue: Promise<unknown> = Promise.resolve()
