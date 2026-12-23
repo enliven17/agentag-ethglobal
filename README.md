@@ -49,9 +49,9 @@ Two reports from different merchants ban the owner, and every agent they own is 
 
 ## Status
 
-A complete testnet demo, built for ETHGlobal. v1 (Sepolia and Hedera testnet) and v2 (Base Sepolia) both run on the live merchant.
+A complete testnet demo, built for ETHGlobal. v1 (Sepolia and Hedera testnet) and v2 (Base Sepolia and Avalanche Fuji) both run on the live merchant.
 
-- **Tested:** 140 contract tests, plus the core, guard, merchant and setup suites (`pnpm test`). The full v2 story ran against the live merchant on 19 December 2026. The tab fixes of 22 December were tested on Base Sepolia from a local merchant before they were deployed.
+- **Tested:** 140 contract tests, plus the core, guard, merchant and setup suites (`pnpm test`). On 23 December 2026 the full v2 lab ran on Avalanche Fuji against the live merchant, which also took payments on both chains; the lab on Base Sepolia ran from a local merchant with the same code.
 - **Not tested yet:** `/v2/create` with a real device passkey. It was tested with a simulated PRF output, and it needs a passkey provider that supports the WebAuthn PRF extension.
 - **Not for real funds.** The contracts and the ML-DSA library have had no independent audit, the attester is a stand-in, and the relayer, governor and merchant keys are plain environment variables.
 
@@ -124,24 +124,24 @@ v1 checks identity at the merchant. v2 closes the two gaps that leaves: owners c
 - **Owner key from the passkey.** On [/v2/create](https://agentag-eth.vercel.app/v2/create), the browser gets the passkey's WebAuthn PRF output and derives the owner's ML-DSA-87 key with HKDF. That key signs the bond, the mandate and the revocation, and it never leaves the page.
 - **verifyAgentV2.** The merchant's check, in order: `name`, `key` (registered on-chain), `vault`, `binding` (the mandate was signed for this name by the owner the name points to), `mandate`, `merchant`, `budget`, `owner` (bonded, not banned) and `tier`.
 
-Live on **Base Sepolia**, because Sepolia L1 now prices contract code too high for the 19 KB ML-DSA key contract; ENS names stay on Sepolia. `pnpm v2:deploy` brings up the contracts and the demo agent `pq.agentag.eth`. `pnpm v2:demo` runs the whole story through the merchant's v2 lab ([live](https://agentag-eth.vercel.app/v2/lab)); the latest run, against the live merchant, is in [docs/v2-demo-run.json](docs/v2-demo-run.json):
+Live on **Base Sepolia** and **Avalanche Fuji**; ENS names are on Sepolia. (Sepolia L1 itself prices contract code too high for the 19 KB ML-DSA key contract.) `pnpm v2:deploy [--chain id]` brings up a chain and its demo agent, `pq.agentag.eth` on Base and `avax.agentag.eth` on Fuji. `pnpm v2:demo [merchant url] [chain id]` runs the whole story through the merchant's v2 lab. This run, on Fuji against the live merchant, is in [docs/v2-demo-run-43113.json](docs/v2-demo-run-43113.json); one on Base Sepolia is in [docs/v2-demo-run.json](docs/v2-demo-run.json):
 
 | Step | Result |
 | --- | --- |
-| A new owner posts a 0.0001 ETH bond, and its agent gets a funded mandate | [bond](https://sepolia.basescan.org/tx/0x91fbb6c13377060d8be71c75e7111609bbc3ad8209bfb4776b7d6fa56c0ab236) · [mandate](https://sepolia.basescan.org/tx/0xcead58fba454870b2a2c346cc4efc05cd3c9d28968a3f61fa16d10bfbfa695c5) |
-| The agent pays through a tab | [tab opened](https://sepolia.basescan.org/tx/0xd8e8a38c0fa9ee33ee336b5cd1278ca9a183d126f5ba1342fb9830190cce1f95) |
-| Two approved merchants report the owner: pending ban, 120 s to appeal | [1](https://sepolia.basescan.org/tx/0xa1b5c0d18a2099f989ecdadf13c4b9bb2b458932ff57e92bb1e353542c4c4ff8) · [2](https://sepolia.basescan.org/tx/0x8ceb1d9f2097dfe030886aafc2ed457b943b575ffab4986a39195d27cfd36d7c) |
-| No appeal: banned, and the bond is slashed to the reporters | [finalize](https://sepolia.basescan.org/tx/0x476a1351b1a42a7aee852c339b12e642f92a752eebf2b67b58bc527b41c696c8) |
+| A new owner posts a 0.10 USDC bond, and its agent gets a funded mandate | [bond](https://build.avax.network/explorer/fuji/c-chain/tx/0x329a49846229324982f08f0130909b1d2548599ceb233ccbfceb985351fc5173) · [mandate](https://build.avax.network/explorer/fuji/c-chain/tx/0xda456ed8ccf2a6ae263b969ead648518cf9b6d42122018ad15f60301a27495e7) |
+| The agent pays through a tab | [tab opened](https://build.avax.network/explorer/fuji/c-chain/tx/0xe7dd3279af3508dc5c663a9f7141056b03bc1cd6fdabd87a6cad39430f231c7d) |
+| Two approved merchants report the owner: pending ban, 120 s to appeal | [1](https://build.avax.network/explorer/fuji/c-chain/tx/0x4499c0f24a9ea8d0b35222f1b52633bca9f3fbfe65ae64e8e0599803aac41baf) · [2](https://build.avax.network/explorer/fuji/c-chain/tx/0x6bb3da916b5e5b576581cdd3eb0f0c0ec6e3102eb1ae3cc57b541180aa253e12) |
+| No appeal: banned, and the bond is slashed to the reporters | [finalize](https://build.avax.network/explorer/fuji/c-chain/tx/0xc74667d161f77e3cb0fb91783a5d59157d8d04ccb556e227c23f271056922f13) |
 | The banned owner's agent tries to pay | refused, `owner` and `tier` fail |
 | A new agent of the same owner asks for a mandate | the vault refuses, `OwnerNotActive` |
-| A brand-new owner starts over | [a new bond](https://sepolia.basescan.org/tx/0xbbc4f4a362c7f63d86f9544ddff40b0933b8b308ec4d4617424f8336a3f9464b), tier 0, 0.000002 ETH a day |
+| A brand-new owner starts over | [a new bond](https://build.avax.network/explorer/fuji/c-chain/tx/0xdfdf821d3713cdf33a0fb08d6bc17240b60be3b8e55850dfa0ae6f7dac889a12), tier 0, 0.02 USDC a day |
 
-Gas, measured: an ML-DSA-87 verification costs 5.4M, and registering a key takes three transactions of up to 9.7M (sent in one block). 129 contract tests pass, including a real ML-DSA-87 signature from `@noble/post-quantum` and a TypeScript/Solidity digest cross-check for all 17 actions. Core has 54 tests (verifyAgentV2, the tab scheme, request signatures) and the merchant 11, which run the real client and signatures against a fake vault: lost responses, racing calls, closed and expired tabs, refusals.
+Gas, measured: opening a tab costs 235k, an ML-DSA-87 verification 5.4M, and registering a key takes three transactions of up to 9.7M (sent in one block). 140 contract tests pass, including a real ML-DSA-87 signature from `@noble/post-quantum` and a TypeScript/Solidity digest cross-check for all 17 actions. Core has 63 tests (verifyAgentV2, the tab scheme, request signatures) and the merchant 15, which run the real client and signatures against a fake vault: lost responses, racing calls, closed and expired tabs, refusals.
 
-**More than one chain.** v2 also runs on Avalanche Fuji. One merchant takes payment on every chain it is set up on, and each agent pays from the chain its vault is on. A ban counts everywhere: an owner's key id is the same on every chain, so the merchant asks all the registries it knows, and refuses when one can't be read. On 23 December 2026, from a local merchant:
+**More than one chain.** One merchant takes payment on every chain it is set up on, and each agent pays from the chain its vault is on. A ban counts everywhere: an owner's key id is the same on every chain, so the merchant asks all the registries it knows, and refuses when one can't be read. On 23 December 2026:
 
-- The full lab ran on Fuji: [tab](https://build.avax.network/explorer/fuji/c-chain/tx/0x8e7ba7926d4aefb41187f7f715a5d549043cb35d31be9d64a68445ab74f54596), [ban and slash](https://build.avax.network/explorer/fuji/c-chain/tx/0x899ea798798e4878a283fe98e33bb863fdf67134e5c0f7cba3b4ba8193178697). The whole run is in [docs/v2-demo-run-43113.json](docs/v2-demo-run-43113.json).
-- An owner in good standing on Base was [reported twice on Fuji](https://build.avax.network/explorer/fuji/c-chain/tx/0xae2bfd38b3bd9e3b542db35b981fd90e5992224f8c557fe85a8fd3c88359c3f7). Its agent had just paid on Base; the next payment there was refused.
+- An owner in good standing on Base was [reported twice on Fuji](https://build.avax.network/explorer/fuji/c-chain/tx/0xae2bfd38b3bd9e3b542db35b981fd90e5992224f8c557fe85a8fd3c88359c3f7). Its agent had just paid on Base; the next payment there was refused. (This ran on the contracts before the move to USDC; the check is the same code.)
+- **A shop outside this repository**, using only the packed npm packages, [took three payments](https://build.avax.network/explorer/fuji/c-chain/tx/0x30ccce02a35542ea96ac35bbc6ef552a97e9a7c047f40c78d7e33c671e15c620) from an agent with no ENS name, only the ERC-8004 entry `eip155:43113:377`, and [collected them](https://build.avax.network/explorer/fuji/c-chain/tx/0xafc0b9934b37f3e955c43e9e69a5d0468ecfa2be9f1d63864bd2cd7e0e4485cc).
 
 What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -191,7 +191,7 @@ On December 2, 2026 the NSA told operators and vendors to speed up their move to
 
 ## Quickstart
 
-Needs Node 22+, pnpm, Foundry, some Sepolia ETH and testnet HBAR.
+Needs Node 22+, pnpm, Foundry, some Sepolia ETH and testnet HBAR. v2 also needs gas and test USDC on each of its chains ([faucet.circle.com](https://faucet.circle.com)).
 
 ```bash
 pnpm install
@@ -200,7 +200,7 @@ pnpm onchain     # HCS topic, agent wallet, AgentMandate, ENSv2 names, mandate, 
 pnpm merchant    # x402 merchant on :4021 behind the identity guard (MERCHANT_URL=http://localhost:4021 for a local run)
 pnpm agent       # the agent pays once, signed with both keys
 pnpm dev         # the site on :3000
-pnpm v2:deploy  # v2 on Base Sepolia: registry, vault, merchants, the demo agent pq.agentag.eth
+pnpm v2:deploy  # v2 on Base Sepolia, or --chain 43113 for Avalanche Fuji
 pnpm v2:demo    # the whole v2 story through the merchant's /v2/lab
 ```
 
@@ -270,11 +270,11 @@ Agents send `x-agent-name`, `x-agent-ts`, `x-agent-sig`, `x-agent-pq-key` and `x
 | --- | --- | --- |
 | AgentMandate | Sepolia | `0x97920f091840a0a9aa57e7e86c7a5fe6f82dc506` |
 | MLDSAVerifier (v2 adapter, ML-DSA-87) | Base Sepolia | `0x4974927d9f01364aa83cdf3efd4c86f490d0acfa` |
-| OwnerRegistry (v2) | Base Sepolia | `0xfd89108dd7dde89ecbb4b85b86a5b869a39f4b5a` |
-| MandateVault (v2) | Base Sepolia | `0x9d9aa785501f2b01d60fba251f50d38261d40105` |
+| OwnerRegistry (v2) | Base Sepolia | `0xce9301f523394d4e99b8a3afd1ed4162484534dd` |
+| MandateVault (v2) | Base Sepolia | `0xd3bc904a18dd162373f3bfc2a254cd55ec105190` |
 | MLDSAVerifier (v2 adapter, ML-DSA-87) | Avalanche Fuji | `0x0ca4742a35d95fe25de464af5bab4d35cde3bc7c` |
-| OwnerRegistry (v2) | Avalanche Fuji | `0xe2d13a7e205aad9138d848aedce32ee3fb61fe74` |
-| MandateVault (v2) | Avalanche Fuji | `0xde219690b07a52c543706674970ea35cd538aca2` |
+| OwnerRegistry (v2) | Avalanche Fuji | `0x07b3bc6254b9423f1a8198b92eebfc533da15b79` |
+| MandateVault (v2) | Avalanche Fuji | `0xa4cc39ecdccb91e414a174fd8e0ddcf2aca4f60e` |
 | UniversalResolverV2 | Sepolia | `0x5d25c1d6acbb71b7a28aa7899618a3412a8303e3` |
 | ETHRegistrar (ENSv2) | Sepolia | `0xabe76f6c8dfced81aa5a2bb8034202a7136b94ca` |
 | ERC-8004 IdentityRegistry | Sepolia, Hedera | `0x8004A818BFB912233c491871b3d84c89A494BD9e` (shop.agentag.eth is #11989) |

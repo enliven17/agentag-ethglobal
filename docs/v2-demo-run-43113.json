@@ -1,59 +1,59 @@
 {
-  "at": "2026-12-23T10:53:22.145Z",
+  "at": "2026-12-23T11:00:13.916Z",
   "chain": "Avalanche Fuji",
-  "merchant": "http://localhost:4021",
+  "merchant": "https://agentag-merchant.vercel.app",
   "steps": {
     "start": {
-      "id": "v2937b9b530158",
-      "owner": "mallory-v2937b9b530158.agentag.eth",
-      "ownerId": "0x3331c591436582e41fb48ee6b1117725a42227d653fef2f5fb595e84674b08a7",
-      "agent": "bot.mallory-v2937b9b530158.agentag.eth",
-      "agentId": "0xb6a2c9a8f07933fb8d798bc59d16476111516291c90c77902dc0f2dda9c8b5bb",
+      "id": "v234dfd673f15f",
+      "owner": "mallory-v234dfd673f15f.agentag.eth",
+      "ownerId": "0x87173f2170add2b1dd1e4bf1f57dd93c9704a806e57684a7a175773d9f371cac",
+      "agent": "bot.mallory-v234dfd673f15f.agentag.eth",
+      "agentId": "0xde91666a5d197566c4cd73ecb8b1f3682b0eb5f2eb166bd328dc48cdb22e35f3",
       "bond": "0.1",
       "chain": "Avalanche Fuji",
       "symbol": "USDC",
-      "enrollTx": "https://build.avax.network/explorer/fuji/c-chain/tx/0x3371979e730da825bb44214dcca8a665d5a673390f4e65d338c6471f2fdcc9a8",
-      "issueTx": "https://build.avax.network/explorer/fuji/c-chain/tx/0xc18e98e5e0827edf8651689a2002ae651dc02e18e8ee737e93d04de9f2526ceb"
+      "enrollTx": "https://build.avax.network/explorer/fuji/c-chain/tx/0x329a49846229324982f08f0130909b1d2548599ceb233ccbfceb985351fc5173",
+      "issueTx": "https://build.avax.network/explorer/fuji/c-chain/tx/0xda456ed8ccf2a6ae263b969ead648518cf9b6d42122018ad15f60301a27495e7"
     },
     "pay": {
       "status": 200,
       "paid": true,
-      "tx": "https://build.avax.network/explorer/fuji/c-chain/tx/0x6266a718d4b676add09d8c5b406a631945aff17f8d66c89213f6c99aa6471ed1",
+      "tx": "https://build.avax.network/explorer/fuji/c-chain/tx/0xe7dd3279af3508dc5c663a9f7141056b03bc1cd6fdabd87a6cad39430f231c7d",
       "checks": null
     },
     "report": {
       "reports": [
-        "https://build.avax.network/explorer/fuji/c-chain/tx/0xd8a17a47aca54114f21fb68428a5290029c2c53ae61f571800d420722553615d",
-        "https://build.avax.network/explorer/fuji/c-chain/tx/0xed67547545bfdc14ce0c9542c52652eb636aec7570c1c46bb5f64b6457882f65"
+        "https://build.avax.network/explorer/fuji/c-chain/tx/0x4499c0f24a9ea8d0b35222f1b52633bca9f3fbfe65ae64e8e0599803aac41baf",
+        "https://build.avax.network/explorer/fuji/c-chain/tx/0x6bb3da916b5e5b576581cdd3eb0f0c0ec6e3102eb1ae3cc57b541180aa253e12"
       ],
       "status": "PendingBan",
-      "banAt": 1798023162,
+      "banAt": 1798023587,
       "challengeWindow": 120
     },
     "finalize": {
-      "tx": "https://build.avax.network/explorer/fuji/c-chain/tx/0x459a3b1a4410075b654d45275e65c18bed77c5e5ec51786f8c7b51c0acb24c6f",
+      "tx": "https://build.avax.network/explorer/fuji/c-chain/tx/0xc74667d161f77e3cb0fb91783a5d59157d8d04ccb556e227c23f271056922f13",
       "status": "Banned",
       "slashed": "0.1",
       "payouts": [
         {
           "event": "Credited",
-          "ownerId": "0x3331c591436582e41fb48ee6b1117725a42227d653fef2f5fb595e84674b08a7",
+          "ownerId": "0x87173f2170add2b1dd1e4bf1f57dd93c9704a806e57684a7a175773d9f371cac",
           "payTo": "0x23dAF11eD83A69456F2Ed7B597940261e29Ea331",
           "amount": "50000"
         },
         {
           "event": "Credited",
-          "ownerId": "0x3331c591436582e41fb48ee6b1117725a42227d653fef2f5fb595e84674b08a7",
+          "ownerId": "0x87173f2170add2b1dd1e4bf1f57dd93c9704a806e57684a7a175773d9f371cac",
           "payTo": "0x23dAF11eD83A69456F2Ed7B597940261e29Ea331",
           "amount": "50000"
         },
         {
           "event": "Slashed",
-          "ownerId": "0x3331c591436582e41fb48ee6b1117725a42227d653fef2f5fb595e84674b08a7",
+          "ownerId": "0x87173f2170add2b1dd1e4bf1f57dd93c9704a806e57684a7a175773d9f371cac",
           "amount": "100000"
         }
       ],
-      "claimTx": "https://build.avax.network/explorer/fuji/c-chain/tx/0x350b6388800f8bce4acd4cdede0e321f93fbc9a1189f6bd81a3f57aaca500dfa"
+      "claimTx": "https://build.avax.network/explorer/fuji/c-chain/tx/0xb4da8812cc2223770b28323d4217014837cbd27f23a04bbb37e310262459d216"
     },
     "retry": {
       "status": 403,
@@ -65,13 +65,13 @@
           "id": "name",
           "ok": true,
           "label": "Name publishes a post-quantum key and a vault",
-          "detail": "ml-dsa-87:0xb6a2c9a8f07933fb8d798bc59d16476111516291c90c77902dc0f2dda9c8b5bb"
+          "detail": "ml-dsa-87:0xde91666a5d197566c4cd73ecb8b1f3682b0eb5f2eb166bd328dc48cdb22e35f3"
         },
         {
           "id": "key",
           "ok": true,
           "label": "ML-DSA-87 key is registered on-chain",
-          "detail": "0xb6a2c9a8…"
+          "detail": "0xde91666a…"
         },
         {
           "id": "vault",
@@ -88,7 +88,7 @@
           "id": "mandate",
           "ok": true,
           "label": "Mandate is active",
-          "detail": "2026-12-24T10:49:46.000Z"
+          "detail": "2026-12-24T10:57:33.000Z"
         },
         {
           "id": "merchant",
@@ -122,12 +122,12 @@
       ]
     },
     "fresh": {
-      "agentId": "0x5ed6f7a6b065415eab67d0c5d7fcf95c563a0510493dfb4dc1e06c90671baba6",
+      "agentId": "0x53ad6293d1fc00a30bad09c2abbfe00993aad53ffd1abd7564af833698150b7a",
       "refused": "OwnerNotActive"
     },
     "newOwner": {
-      "ownerId": "0xde3f0ba3097a57bcebe67a70008390cbe67706ede18e6307eeca7c54da74db4d",
-      "tx": "https://build.avax.network/explorer/fuji/c-chain/tx/0xb5503d21c13cdd5efa75374eaf4c39c0767702cc8f69103a363270273ee445df",
+      "ownerId": "0x3150f179cbd0320b180507acf44a8615746f668dbb52144c4796a8a10294cafd",
+      "tx": "https://build.avax.network/explorer/fuji/c-chain/tx/0xdfdf821d3713cdf33a0fb08d6bc17240b60be3b8e55850dfa0ae6f7dac889a12",
       "bond": "0.1",
       "tier": 0,
       "dailyLimit": "0.02"

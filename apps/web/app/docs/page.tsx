@@ -254,7 +254,7 @@ pnpm dev         # this site on :3000
 
             <Section id="v2" title="v2: bonds, an enforced mandate, tabs">
               <p>
-                v2 runs next to v1 and closes its two gaps. Owners cost a bond to create, and the mandate is enforced by the vault that holds the agent&apos;s money, not only by the merchants that check it. Every authorising signature is ML-DSA-87 (FIPS 204, CNSA 2.0), verified on-chain. It runs on Base Sepolia, because Sepolia L1 now prices contract code too high for the 19 KB ML-DSA key contract; ENS names stay on Sepolia. Try it at <a className="text-white underline" href="/v2/lab">/v2/lab</a> and <a className="text-white underline" href="/v2/create">/v2/create</a>.
+                v2 runs next to v1 and closes its two gaps. Owners cost a bond to create, and the mandate is enforced by the vault that holds the agent&apos;s money, not only by the merchants that check it. Bonds and payments are in USDC. ML-DSA-87 (FIPS 204, CNSA 2.0) signs everything that carries authority, verified on-chain; a session key named in the mandate signs small payments and can do nothing else. It runs on Base Sepolia and Avalanche Fuji, and an owner banned on one is refused on both. ENS names are on Sepolia. Try it at <a className="text-white underline" href="/v2/lab">/v2/lab</a> and <a className="text-white underline" href="/v2/create">/v2/create</a>.
               </p>
               <Table
                 head={['Piece', 'What it does']}
@@ -262,7 +262,7 @@ pnpm dev         # this site on :3000
                   ['OwnerRegistry', 'Owners post a bond. Governor-approved, bonded merchants report. Two reports open a two-minute challenge window; an appeal goes to the governor, otherwise anyone finalizes the ban and the bond is slashed to the reporters. Unbonding waits a day'],
                   ['Trust tiers', 'New owners start at tier 0 with a small daily limit. An hour of history, two merchants and three paid tabs reach tier 1; an attestation or a large bond reaches tier 2. The registry charges every new tab against the limit'],
                   ['MandateVault', 'Holds the agent’s money. The agent consents to its owner once. A mandate has a cap, an expiry and a merchant allowlist; revoking or reissuing takes effect at once'],
-                  ['Tabs', 'One on-chain open-tab signature locks money for one merchant; each call is paid with an off-chain voucher for the running total. The merchant closes the tab with the last voucher and the rest is refunded'],
+                  ['Tabs', 'One on-chain open-tab signature locks USDC for one merchant; each call is paid with an off-chain voucher for the running total. The merchant closes the tab with the last voucher and the rest is refunded'],
                   ['Owner key from the passkey', 'The browser asks the passkey for its PRF output and derives the ML-DSA-87 owner key with HKDF. It signs the bond, the mandate and the revocation; the secret half never leaves the page'],
                 ]}
               />
@@ -358,8 +358,11 @@ GET /api/verify?name=shop.melis.eth&host=market.example&amount=100000
                   ['HCS topic', 'Hedera testnet', <M key="e">0.0.11746387</M>],
                   ['shop.agentag.eth resolver', 'Sepolia', <M key="f">0xf0C9EEde7aFE3Edb313b92255fb280Bb10dda6d9</M>],
                   ['MLDSAVerifier (v2, ML-DSA-87)', 'Base Sepolia', <M key="g">0x4974927d9f01364aa83cdf3efd4c86f490d0acfa</M>],
-                  ['OwnerRegistry (v2)', 'Base Sepolia', <M key="h">0xfd89108dd7dde89ecbb4b85b86a5b869a39f4b5a</M>],
-                  ['MandateVault (v2)', 'Base Sepolia', <M key="i">0x9d9aa785501f2b01d60fba251f50d38261d40105</M>],
+                  ['OwnerRegistry (v2)', 'Base Sepolia', <M key="h">0xce9301f523394d4e99b8a3afd1ed4162484534dd</M>],
+                  ['MandateVault (v2)', 'Base Sepolia', <M key="i">0xd3bc904a18dd162373f3bfc2a254cd55ec105190</M>],
+                  ['MLDSAVerifier (v2, ML-DSA-87)', 'Avalanche Fuji', <M key="j">0x0ca4742a35d95fe25de464af5bab4d35cde3bc7c</M>],
+                  ['OwnerRegistry (v2)', 'Avalanche Fuji', <M key="k">0x07b3bc6254b9423f1a8198b92eebfc533da15b79</M>],
+                  ['MandateVault (v2)', 'Avalanche Fuji', <M key="l">0xa4cc39ecdccb91e414a174fd8e0ddcf2aca4f60e</M>],
                 ]}
               />
             </Section>
