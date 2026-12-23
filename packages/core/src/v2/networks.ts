@@ -7,7 +7,7 @@ export const NETWORKS: Record<number, Network> = {
   // sepolia.base.org is load balanced: a transaction sent to one node was sometimes never
   // propagated, and nodes disagree on the pending nonce. PublicNode has been consistent.
   [baseSepolia.id]: { chain: baseSepolia, name: 'Base Sepolia', rpc: 'https://base-sepolia-rpc.publicnode.com', explorer: 'https://sepolia.basescan.org', symbol: 'ETH' },
-  [avalancheFuji.id]: { chain: avalancheFuji, name: 'Avalanche Fuji', rpc: 'https://api.avax-test.network/ext/bc/C/rpc', explorer: 'https://testnet.snowtrace.io', symbol: 'AVAX' },
+  [avalancheFuji.id]: { chain: avalancheFuji, name: 'Avalanche Fuji', rpc: 'https://api.avax-test.network/ext/bc/C/rpc', explorer: 'https://build.avax.network/explorer/fuji/c-chain', symbol: 'AVAX' },
 }
 export const DEFAULT_CHAIN = baseSepolia.id
 

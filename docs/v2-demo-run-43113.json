@@ -12,26 +12,26 @@
       "bond": "0.01",
       "chain": "Avalanche Fuji",
       "symbol": "AVAX",
-      "enrollTx": "https://testnet.snowtrace.io/tx/0xea0c823220cddff18a76490b8fb118f42265c5138062ac0c1a0f0fafd79625af",
-      "issueTx": "https://testnet.snowtrace.io/tx/0x35aa37db1f8f9338d36b2779a870befbc9d0419429e750a7cb315e9eab4b3129"
+      "enrollTx": "https://build.avax.network/explorer/fuji/c-chain/tx/0xea0c823220cddff18a76490b8fb118f42265c5138062ac0c1a0f0fafd79625af",
+      "issueTx": "https://build.avax.network/explorer/fuji/c-chain/tx/0x35aa37db1f8f9338d36b2779a870befbc9d0419429e750a7cb315e9eab4b3129"
     },
     "pay": {
       "status": 200,
       "paid": true,
-      "tx": "https://testnet.snowtrace.io/tx/0x8e7ba7926d4aefb41187f7f715a5d549043cb35d31be9d64a68445ab74f54596",
+      "tx": "https://build.avax.network/explorer/fuji/c-chain/tx/0x8e7ba7926d4aefb41187f7f715a5d549043cb35d31be9d64a68445ab74f54596",
       "checks": null
     },
     "report": {
       "reports": [
-        "https://testnet.snowtrace.io/tx/0x17313229e661fcdd0b91db59f6a21966ce75f63e42b4c6e0efae0a793c685a1c",
-        "https://testnet.snowtrace.io/tx/0x2f82d38d6bb0e88e4dd6d73cafc394af2e9135a5418a262ec762edaeb2d7d994"
+        "https://build.avax.network/explorer/fuji/c-chain/tx/0x17313229e661fcdd0b91db59f6a21966ce75f63e42b4c6e0efae0a793c685a1c",
+        "https://build.avax.network/explorer/fuji/c-chain/tx/0x2f82d38d6bb0e88e4dd6d73cafc394af2e9135a5418a262ec762edaeb2d7d994"
       ],
       "status": "PendingBan",
       "banAt": 1798020960,
       "challengeWindow": 120
     },
     "finalize": {
-      "tx": "https://testnet.snowtrace.io/tx/0x899ea798798e4878a283fe98e33bb863fdf67134e5c0f7cba3b4ba8193178697",
+      "tx": "https://build.avax.network/explorer/fuji/c-chain/tx/0x899ea798798e4878a283fe98e33bb863fdf67134e5c0f7cba3b4ba8193178697",
       "status": "Banned",
       "slashed": "0.01",
       "payouts": [
@@ -53,7 +53,7 @@
           "amount": "10000000000000000"
         }
       ],
-      "claimTx": "https://testnet.snowtrace.io/tx/0x798190257f850ef373eeba1a6400ef5d842aa71a2d526c7ad3c25017b555b00c"
+      "claimTx": "https://build.avax.network/explorer/fuji/c-chain/tx/0x798190257f850ef373eeba1a6400ef5d842aa71a2d526c7ad3c25017b555b00c"
     },
     "retry": {
       "status": 403,
@@ -127,7 +127,7 @@
     },
     "newOwner": {
       "ownerId": "0x91555bc3095474f92beaf40714c1aec7793dd398fa23e6a63f961db0b5e815c2",
-      "tx": "https://testnet.snowtrace.io/tx/0x159b8b8b575f2c37eefb28ca7e3c1a3ad2c21ee6cb4c64750c34ec211f1c0355",
+      "tx": "https://build.avax.network/explorer/fuji/c-chain/tx/0x159b8b8b575f2c37eefb28ca7e3c1a3ad2c21ee6cb4c64750c34ec211f1c0355",
       "bond": "0.01",
       "tier": 0,
       "dailyLimit": "0.0002"

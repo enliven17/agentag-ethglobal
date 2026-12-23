@@ -138,8 +138,8 @@ Gas, measured: an ML-DSA-87 verification costs 5.4M, and registering a key takes
 
 **More than one chain.** v2 also runs on Avalanche Fuji. One merchant takes payment on every chain it is set up on, and each agent pays from the chain its vault is on. A ban counts everywhere: an owner's key id is the same on every chain, so the merchant asks all the registries it knows, and refuses when one can't be read. On 23 December 2026, from a local merchant:
 
-- The full lab ran on Fuji: [tab](https://testnet.snowtrace.io/tx/0x8e7ba7926d4aefb41187f7f715a5d549043cb35d31be9d64a68445ab74f54596), [ban and slash](https://testnet.snowtrace.io/tx/0x899ea798798e4878a283fe98e33bb863fdf67134e5c0f7cba3b4ba8193178697). The whole run is in [docs/v2-demo-run-43113.json](docs/v2-demo-run-43113.json).
-- An owner in good standing on Base was [reported twice on Fuji](https://testnet.snowtrace.io/tx/0xae2bfd38b3bd9e3b542db35b981fd90e5992224f8c557fe85a8fd3c88359c3f7). Its agent had just paid on Base; the next payment there was refused.
+- The full lab ran on Fuji: [tab](https://build.avax.network/explorer/fuji/c-chain/tx/0x8e7ba7926d4aefb41187f7f715a5d549043cb35d31be9d64a68445ab74f54596), [ban and slash](https://build.avax.network/explorer/fuji/c-chain/tx/0x899ea798798e4878a283fe98e33bb863fdf67134e5c0f7cba3b4ba8193178697). The whole run is in [docs/v2-demo-run-43113.json](docs/v2-demo-run-43113.json).
+- An owner in good standing on Base was [reported twice on Fuji](https://build.avax.network/explorer/fuji/c-chain/tx/0xae2bfd38b3bd9e3b542db35b981fd90e5992224f8c557fe85a8fd3c88359c3f7). Its agent had just paid on Base; the next payment there was refused.
 
 What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
