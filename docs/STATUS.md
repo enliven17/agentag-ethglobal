@@ -8,7 +8,7 @@ A testnet product being turned from a hackathon demo into multichain infrastruct
 
 - **Live on the merchant, from `main`:** v1, and v2 in USDC on Base Sepolia and Avalanche Fuji. On 23 December 2026 the live merchant took payments on both chains and ran the full lab on Fuji.
 - Merchant: https://agentag-merchant.vercel.app (v2 under `/v2`)
-- **The site is down.** https://agentag-eth.vercel.app answers DEPLOYMENT_NOT_FOUND since some time after 22 December: the Vercel project that served it, in a teammate's account, is gone or disconnected. Pushes no longer deploy it. The code builds.
+- Site: https://agentag-eth.vercel.app, moved on 23 December 2026 to the same Vercel account as the merchant. Neither deploys on push; see AGENTS.md.
 - **`@agentag/core` and `@agentag/guard` are packable but not on npm.** Publishing needs an account that owns the scope, and the repository has no license.
 
 ## Live on testnet

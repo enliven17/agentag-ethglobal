@@ -41,7 +41,7 @@ Node 22+, pnpm, Foundry. After cloning: `git submodule update --init --recursive
 pnpm test                 # offline: every package's unit tests, then forge test
 cd apps/web && node --test --experimental-strip-types lib/owner-key.test.ts   # not part of pnpm test
 npx tsc --noEmit -p .     # run inside each package you touched; there is no root typecheck
-pnpm --filter web build   # before pushing web changes: a push deploys the site
+pnpm --filter web build   # before deploying web changes
 
 pnpm merchant             # merchant on :4021
 pnpm dev                  # site on :3000
@@ -72,8 +72,12 @@ A local merchant with `DATABASE_URL` set shares the production database.
 
 ## Deploying
 
-- **Site:** it had deployed itself on every push to `main`, from a teammate's Vercel project that no longer exists. See docs/STATUS.md.
-- **Merchant:** not connected to GitHub. Run `vercel deploy --prod --yes` from the **repo root** (that folder is linked; `apps/merchant` is not). This changes the live service, so ask first.
+- **Site:** https://agentag-eth.vercel.app, Vercel project `agentag-eth`. A push does not deploy it. From the repo root:
+  ```bash
+  VERCEL_ORG_ID=team_LpTg31Wm7JKCrknFtd8xxFJr VERCEL_PROJECT_ID=prj_4hbeqyuJrRrvWRJHDg7LdR8ZkJ3b vercel deploy --prod --yes
+  ```
+  The two ids point the command at the site; without them the same command deploys the merchant.
+- **Merchant:** run `vercel deploy --prod --yes` from the **repo root** (that folder is linked; `apps/merchant` is not). This changes the live service, so ask first.
 - The merchant's Vercel account is on Hobby: a cron may run at most once a day, or the deploy fails.
 - New merchant variables must be added to its Vercel project before the deploy.
 
