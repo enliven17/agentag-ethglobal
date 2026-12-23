@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { hexToBytes, isHex, namehash, type Hex } from 'viem'
 import { toJSON, v2 } from '@agentag/core'
 import { payOnceV2 } from 'agent/v2'
-import { configFor } from 'setup/v2/config'
+import { V2_CONFIG } from 'setup/v2/config'
 import { migrate, retry, sql, takeQuota } from '../db.ts'
 import { labelFree, PARENT, provisionOwner, seal, unseal } from '../provision.ts'
 import { agentRecords } from './lab.ts'
@@ -42,7 +42,7 @@ async function limited(req: Request, res: Response, lockId: number, perIp: numbe
   if (!sql) return false
   const q = await retry(() => takeQuota('demo_runs', ipOf(req), perIp, perHour, lockId)).catch(() => null)
   if (q === 'ok') return false
-  // no quota, no sponsored bond: each start spends the relayer's ETH
+  // no quota, no sponsored bond: each start spends the relayer's USDC
   if (!q) {
     fail(res, 503, 'the rate limiter is unavailable, try again in a minute')
     return true
@@ -53,7 +53,7 @@ async function limited(req: Request, res: Response, lockId: number, perIp: numbe
 
 const mandateOf = (made: Made) => {
   const agent = v2.pqKeys(made.agentSeed)
-  return { agentId: agent.keyId, nameNode: namehash(made.name), cap: BigInt(made.cap), expiry: BigInt(made.expiry), merchantIds: [merchant().keyId] }
+  return { agentId: agent.keyId, nameNode: namehash(made.name), cap: BigInt(made.cap), expiry: BigInt(made.expiry), merchantIds: [merchant().keyId], sessionKey: v2.sessionKeyOf(made.agentSeed).address }
 }
 const parseTab = (s: string): v2.OpenTab => {
   const t = JSON.parse(s)
@@ -79,7 +79,7 @@ create.post('/start', async (req, res) => {
     if (!(await labelFree(label))) return fail(res, 409, `${label}.${PARENT} is taken`)
     const d = deployment(chainId)
     const c = chain(chainId)
-    const cfg = configFor(chainId)
+    const cfg = V2_CONFIG
     const ownerId = v2.keyIdOf(publicKey as Hex)
     const agentSeed = randomBytes(32).toString('hex')
     const agent = v2.pqKeys(agentSeed)
@@ -93,7 +93,7 @@ create.post('/start', async (req, res) => {
       })(),
     ])
     await save(made, ipOf(req))
-    res.json({ name, ownerId, agentId: agent.keyId, symbol: v2.networkOf(chainId).symbol, bond: cfg.registry.minBond.toString(), cap: made.cap, expiry: made.expiry, enrollDigest: v2.digests.enroll(d, ownerId), issueDigest: v2.digests.issue(d, ownerId, 0n, mandateOf(made)) })
+    res.json({ name, ownerId, agentId: agent.keyId, symbol: v2.SYMBOL, decimals: v2.DECIMALS, bond: cfg.registry.minBond.toString(), cap: made.cap, expiry: made.expiry, enrollDigest: v2.digests.enroll(d, ownerId), issueDigest: v2.digests.issue(d, ownerId, 0n, mandateOf(made)) })
   } catch (err) {
     console.error('v2 create start failed', err)
     fail(res, 502, `setup failed: ${(err as Error).message.slice(0, 200)}`)
@@ -114,7 +114,7 @@ create.post('/sign', async (req, res) => {
     if (!v2.verifyDigest(made.ownerKey, v2.digests.enroll(d, made.ownerId), enrollSig)) return fail(res, 403, 'enroll signature does not verify against the owner key')
     if (!v2.verifyDigest(made.ownerKey, v2.digests.issue(d, made.ownerId, 0n, mandateOf(made)), issueSig)) return fail(res, 403, 'mandate signature does not verify against the owner key')
     const c = chain(made.chainId)
-    const [enrolled] = await c.send([v2.calls.enroll(d, made.ownerId, enrollSig, configFor(d.chainId).registry.minBond)])
+    const [enrolled] = await c.send([v2.calls.enroll(d, made.ownerId, enrollSig, V2_CONFIG.registry.minBond)])
     const agent = v2.pqKeys(made.agentSeed)
     const [issued] = await c.send([v2.calls.issue(d, made.ownerId, mandateOf(made), issueSig, v2.signDigest(agent.secretKey, v2.digests.bindAgent(d, agent.keyId, made.ownerId)))])
     made.enrolled = explorer(enrolled.transactionHash, made.chainId)

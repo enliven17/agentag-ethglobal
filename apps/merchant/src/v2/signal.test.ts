@@ -34,6 +34,7 @@ let sent: { fn: string; args: readonly unknown[]; to: string }[] = []
 let refuse: string | null = null
 let failNext = false
 let badChecks: string[] = []
+let session: string | null = null // the key in the mandate, when it isn't the agent's own
 const vault = new Map<string, { amount: bigint; settled: boolean }>()
 
 const chain = {
@@ -58,7 +59,7 @@ const chain = {
 }
 let asked: (number | undefined)[] = []
 const verify = async (name: string, _amount: bigint, chainId?: number) => (asked.push(chainId), {
-  name, agentId: v2.pqKeys(seed).keyId, ownerId: null,
+  name, agentId: v2.pqKeys(seed).keyId, ownerId: null, mandate: { sessionKey: session ?? v2.sessionKeyOf(seed).address },
   checks: ['mandate', 'budget', 'owner', 'tier'].map((id) => ({ id, ok: !badChecks.includes(id), label: id })),
 })
 
@@ -80,6 +81,7 @@ beforeEach(async () => {
   refuse = null
   failNext = false
   badChecks = []
+  session = null
   asked = []
 })
 const pay = (s = store, chainId?: number) => payOnceV2({ name: NAME, pqSeed: seed }, url, { store: s, chainId, client: {} as never })
@@ -90,7 +92,7 @@ test('ten calls use one tab: one open, one close with the full total, then a new
   for (let i = 0; i < 10; i++) assert.equal((await pay()).status, 200)
   assert.equal(count('openTab'), 1)
   const close = sent.find((s) => s.fn === 'closeTab')
-  assert.equal(close?.args[1], 10n ** 12n)
+  assert.equal(close?.args[1], 10_000n)
   assert.equal((await pay()).status, 200)
   assert.equal(count('openTab'), 2)
 })
@@ -105,10 +107,10 @@ test('a request that failed after the tab opened on-chain is recovered, not lock
 test('an agent whose last answer was lost corrects its total and pays', async () => {
   await pay()
   const key = v2.tabKey(v2.pqKeys(seed).keyId, AT())
-  store.set(key, { ...store.get(key)!, cumulative: 3n * 10n ** 11n })
+  store.set(key, { ...store.get(key)!, cumulative: 3_000n })
   const r = await pay()
   assert.equal(r.status, 200)
-  assert.equal((await getTab(tabId()))?.cumulative, 2n * 10n ** 11n)
+  assert.equal((await getTab(tabId()))?.cumulative, 2_000n)
   assert.equal(count('openTab'), 1)
 })
 
@@ -124,7 +126,7 @@ test('after the merchant collects a tab, the next call opens a new one instead o
 test('expired tabs are refunded to the agent, once', async () => {
   const id = `0x${'ee'.repeat(32)}` as Hex
   vault.set(id, { amount: 5n, settled: false })
-  await recordOpen({ tabId: id, chainId: 84532, agentId: id, merchantId: id, amount: 5n, expiry: Math.floor(Date.now() / 1000) - 3600, openTx: null })
+  await recordOpen({ tabId: id, chainId: 84532, vault: AT().vault, sessionKey: '0x', agentId: id, merchantId: id, amount: 5n, expiry: Math.floor(Date.now() / 1000) - 3600, openTx: null })
   await settleDue()
   await settleDue()
   assert.equal(count('refundTab'), 1)
@@ -167,7 +169,7 @@ test('two calls racing with the same voucher: one is paid', async () => {
   // the loser never gets a free call: every 200 on this tab raised the stored total or opened a tab
   const paid = both.filter((r) => r.status === 200).length
   const after = (await getTab(t.tabId))!
-  assert.equal((after.cumulative - t.cumulative) / 10n ** 11n + BigInt(count('openTab') - 1), BigInt(paid))
+  assert.equal((after.cumulative - t.cumulative) / 1_000n + BigInt(count('openTab') - 1), BigInt(paid))
   assert.equal(await recordVoucher(t.tabId, after.cumulative, '0x00'), false)
 })
 
@@ -177,11 +179,11 @@ test('no agent is 401, a signature for another path is 403', async () => {
   assert.equal((await post({ agent: v2.signRequest(v2.pqKeys(seed), NAME, 'POST', '/v2/other') })).status, 403)
 })
 
-test('one offer lists both chains, each with its own vault and price', async () => {
+test('one offer lists both chains, each with its own vault, at the same price', async () => {
   const { accepts } = (await (await fetch(url)).json()) as { accepts: { network: string; amount: string; extra: { vault: string } }[] }
   assert.deepEqual(accepts.map((a) => [a.network, a.amount, a.extra.vault]), [
-    ['eip155:84532', (10n ** 11n).toString(), process.env.V2_VAULT],
-    ['eip155:43113', (10n ** 13n).toString(), process.env.V2_43113_VAULT],
+    ['eip155:84532', '1000', process.env.V2_VAULT],
+    ['eip155:43113', '1000', process.env.V2_43113_VAULT],
   ])
 })
 
@@ -200,13 +202,23 @@ test('a tab cannot be spent on another chain, and an unknown chain is refused', 
   await pay(store, 43113)
   const { accepts } = (await (await fetch(url)).json()) as { accepts: Parameters<typeof v2.payTab>[1][] }
   // the same tab presented as if it were on Base
-  const payload = v2.payTab(agent, accepts[1], store)
+  const payload = await v2.payTab({ agentId: agent.keyId, session: v2.sessionKeyOf(seed) }, accepts[1], store)
   const post = (network: string) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: v2.signRequest(agent, NAME, 'POST', '/v2/signal'), payment: { x402Version: 2, scheme: v2.TAB_SCHEME, network, payload } }) })
   const r = await post('eip155:84532')
   assert.equal(r.status, 402)
   assert.match(((await r.json()) as { error: string }).error, /another chain/)
   assert.equal((await post('eip155:1')).status, 402)
   assert.equal(sent.length, 1)
+})
+
+test('a new session key in the mandate stops the old one, but its open tab can still be used and collected', async () => {
+  await pay()
+  session = `0x${'77'.repeat(20)}`
+  assert.equal((await pay()).status, 200)
+  const r = await pay(v2.memoryTabStore())
+  assert.equal(r.status, 402)
+  assert.match((r.body as { error: string }).error, /bad open-tab signature/)
+  assert.equal(count('openTab'), 1)
 })
 
 test('an unset secret locks its route', async () => {

@@ -2,7 +2,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import { keccak256, toHex } from 'viem'
 import { toJSON, v2 } from '@agentag/core'
-import { configFor } from 'setup/v2/config'
+import { V2_CONFIG } from 'setup/v2/config'
 import { offer, settleDue, signal } from './signal.ts'
 import { chain, chainFrom, chainIds, deployment, enabled, explorer, merchant, verify } from './state.ts'
 import { lab } from './lab.ts'
@@ -27,19 +27,19 @@ v2Routes.get('/', (_req, res) => {
   const d = deployment()
   res.json({
     name: 'agentag merchant, v2',
-    about: 'Owners are bonded, mandates are enforced by the vault that holds the agent\'s funds, payments are tabs, and every signature is ML-DSA-87.',
+    about: 'Owners are bonded in USDC, mandates are enforced by the vault that holds the agent\'s funds, and payments are tabs. ML-DSA-87 signs everything that carries authority; a limited session key signs payments.',
     chain: `eip155:${d.chainId}`,
     verifier: d.verifier,
     registry: d.registry,
     vault: d.vault,
     merchantId: merchant().keyId,
-    price: configFor(d.chainId).price.toString(),
-    tabAmount: configFor(d.chainId).tabAmount.toString(),
+    price: V2_CONFIG.price.toString(),
+    tabAmount: V2_CONFIG.tabAmount.toString(),
     // the fields above describe the first chain; every chain this merchant takes payment on is here
-    chains: chainIds().map((id) => ({ ...deployment(id), chain: `eip155:${id}`, name: v2.networkOf(id).name, symbol: v2.networkOf(id).symbol, price: configFor(id).price.toString(), tabAmount: configFor(id).tabAmount.toString() })),
+    chains: chainIds().map((id) => ({ ...deployment(id), chain: `eip155:${id}`, name: v2.networkOf(id).name, symbol: v2.SYMBOL, decimals: v2.DECIMALS, asset: v2.networkOf(id).usdc, price: V2_CONFIG.price.toString(), tabAmount: V2_CONFIG.tabAmount.toString() })),
     endpoints: {
       'GET /v2/signal': '402 with the agentag-tab terms',
-      'POST /v2/signal': 'paid per call: body {agent: {name, ts, sig, key}, payment}, ML-DSA-87 signatures base64',
+      'POST /v2/signal': 'paid per call: body {agent: {name, ts, sig, key}, payment}',
       'GET /v2/verify?name=&chain=': 'verifyAgentV2 for any name',
       'POST /v2/report': 'Bearer REPORT_TOKEN, body {name, reason}: this merchant reports the owner on-chain',
       'POST /v2/tabs/close': 'Bearer CRON_SECRET: collects every voucher held and refunds expired tabs',
@@ -54,7 +54,7 @@ v2Routes.get('/verify', wrap(async (req, res) => {
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(name)) return res.status(400).json({ error: 'name required' })
   const chainId = chainFrom(req.query.chain)
   if (!chainId) return res.status(400).json({ error: 'this merchant is not on that chain' })
-  res.type('json').send(toJSON({ verdict: await verify(name, BigInt(String(req.query.amount ?? configFor(chainId).price)), chainId) }))
+  res.type('json').send(toJSON({ verdict: await verify(name, BigInt(String(req.query.amount ?? V2_CONFIG.price)), chainId) }))
 }))
 
 v2Routes.get('/signal', wrap(offer))

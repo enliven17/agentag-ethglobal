@@ -30,7 +30,7 @@ type FieldArgs =
   | [action: 'approve-merchant', fields: { merchantId: Hex, active: boolean }]
   | [action: 'report', fields: { ownerId: Hex, reasonHash: Hex }]
   | [action: 'bind-agent', fields: { ownerId: Hex }]
-  | [action: 'issue', fields: { agentId: Hex, nameNode: Hex, cap: bigint, expiry: bigint, merchantIds: readonly Hex[] }]
+  | [action: 'issue', fields: { agentId: Hex, nameNode: Hex, cap: bigint, expiry: bigint, merchantIds: readonly Hex[], sessionKey: Address }]
   | [action: 'revoke', fields: { agentId: Hex }]
   | [action: 'withdraw-agent', fields: { agentId: Hex, to: Address, amount: bigint }]
   | [action: 'pay', fields: { merchantId: Hex, amount: bigint }]
@@ -71,8 +71,8 @@ export function fieldsFor(...args: FieldArgs): Hex {
       return encodeAbiParameters([{ type: 'bytes32' }], [args[1].ownerId])
     case 'issue':
       return encodeAbiParameters(
-        [{ type: 'bytes32' }, { type: 'bytes32' }, { type: 'uint128' }, { type: 'uint64' }, { type: 'bytes32[]' }],
-        [args[1].agentId, args[1].nameNode, args[1].cap, args[1].expiry, args[1].merchantIds],
+        [{ type: 'bytes32' }, { type: 'bytes32' }, { type: 'uint128' }, { type: 'uint64' }, { type: 'bytes32[]' }, { type: 'address' }],
+        [args[1].agentId, args[1].nameNode, args[1].cap, args[1].expiry, args[1].merchantIds, args[1].sessionKey],
       )
     case 'revoke':
       return encodeAbiParameters([{ type: 'bytes32' }], [args[1].agentId])

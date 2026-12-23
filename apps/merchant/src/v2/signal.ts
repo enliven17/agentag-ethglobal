@@ -4,9 +4,9 @@
 // The guard checks the agent (verifyAgentV2 and the request signature), then the voucher; a new tab
 // is opened on-chain, and the voucher is stored before the paid answer goes out.
 import type { Request, Response } from 'express'
-import type { Address, Hex } from 'viem'
+import type { Hex } from 'viem'
 import { toJSON, v2 } from '@agentag/core'
-import { configFor, TAB_TTL } from 'setup/v2/config'
+import { TAB_TTL, V2_CONFIG as cfg } from 'setup/v2/config'
 import { sql, withLock } from '../db.ts'
 import { chain, chainFrom, chainIds, deployment, explorer, merchant, verify } from './state.ts'
 import { dueTabs, getTab, recordClose, recordOpen, recordVoucher, REFUND_MARGIN } from './tabs-db.ts'
@@ -26,14 +26,13 @@ const chainTab = (tabId: Hex, chainId: number) => chain(chainId).pub.readContrac
 
 export async function requirements(path: string, chainId: number): Promise<v2.TabRequirements> {
   const d = deployment(chainId)
-  const cfg = configFor(chainId)
   const m = await v2.readMerchant(chain(chainId).pub, d.registry, merchant().keyId)
   return {
     scheme: v2.TAB_SCHEME,
     network: `eip155:${d.chainId}`,
     amount: cfg.price.toString(),
-    asset: 'native',
-    payTo: m.payTo as Address,
+    asset: v2.networkOf(chainId).usdc,
+    payTo: m.payTo,
     resource: path,
     extra: { vault: d.vault, chainId: d.chainId, merchantId: merchant().keyId, registry: d.registry, tabAmount: cfg.tabAmount.toString(), tabTtl: TAB_TTL },
   }
@@ -60,7 +59,7 @@ async function settle(tabId: Hex): Promise<string | null> {
 export async function settleDue(opts: { all?: boolean; max?: number; except?: Hex } = {}) {
   const settled: { chainId: number; tx: string }[] = []
   const failed: Hex[] = []
-  for (const t of (await dueTabs({ all: opts.all, chainIds: chainIds() })).filter((t) => t.tabId.toLowerCase() !== opts.except?.toLowerCase()).slice(0, opts.max ?? 40)) {
+  for (const t of (await dueTabs({ all: opts.all, vaults: chainIds().map((id) => deployment(id).vault) })).filter((t) => t.tabId.toLowerCase() !== opts.except?.toLowerCase()).slice(0, opts.max ?? 40)) {
     try {
       const tx = await lockTab(t.tabId, () => settle(t.tabId))
       if (tx) settled.push({ chainId: t.chainId, tx })
@@ -89,7 +88,6 @@ export async function signal(req: Request, res: Response) {
 
   const chainId = chainFrom(b.payment?.network)
   if (!chainId) return send(402, { x402Version: v2.X402_VERSION, error: `this merchant is not on ${b.payment?.network}` })
-  const cfg = configFor(chainId)
 
   const verdict = await verify(h.name!, cfg.price, chainId)
   const signed = v2.checkRequest(h, req.method, req.baseUrl + req.path, verdict.agentId)
@@ -103,15 +101,16 @@ export async function signal(req: Request, res: Response) {
   const terms = await requirements(req.baseUrl + req.path, chainId)
   const p = b.payment?.payload
   if (b.payment?.scheme !== v2.TAB_SCHEME || !p?.voucher) return send(402, { x402Version: v2.X402_VERSION, error: 'payment required', accepts: [terms] })
-  const publicKey = Buffer.from(h.key!, 'base64')
   const tabId = p.voucher.tabId
 
   const result = await lockTab(tabId, async () => {
     let known = await getTab(tabId)
-    if (known && known.chainId !== chainId) return { status: 402, error: 'that tab is on another chain', tab: null }
+    if (known && known.vault.toLowerCase() !== deployment(chainId).vault.toLowerCase()) return { status: 402, error: 'that tab is on another chain', tab: null }
+    // the vault checks vouchers against the key that opened the tab, so the merchant must too
+    const sessionKey = known?.sessionKey ?? verdict.mandate!.sessionKey
     // `tab` in a refusal tells the agent where the merchant stands, so it can correct its own total
     const state = (): v2.TabState => (known ? { cumulative: known.cumulative.toString(), closed: !!known.closeTx || known.expiry <= Date.now() / 1000 } : null)
-    const problem = v2.checkTabPayload(p, terms.extra, cfg.price, publicKey, verdict.agentId!, known)
+    const problem = await v2.checkTabPayload(p, terms.extra, cfg.price, sessionKey, verdict.agentId!, known)
     if (problem) return { status: 402, error: problem, tab: state() }
     let openTx: string | null = null
     if (!known) {
@@ -127,7 +126,7 @@ export async function signal(req: Request, res: Response) {
         const [r] = await chain(chainId).send([call])
         openTx = r.transactionHash
       }
-      await recordOpen({ tabId, chainId, agentId: p.agentId, merchantId: terms.extra.merchantId, amount: BigInt(open.amount), expiry: open.expiry, openTx })
+      await recordOpen({ tabId, chainId, vault: deployment(chainId).vault, sessionKey, agentId: p.agentId, merchantId: terms.extra.merchantId, amount: BigInt(open.amount), expiry: open.expiry, openTx })
       known = await getTab(tabId)
     }
     const cumulative = BigInt(p.voucher.cumulative)

@@ -17,7 +17,7 @@ export type OwnerView = {
   distinctMerchants: number
 }
 
-export type MandateView = { ownerId: Hex; nameNode: Hex; cap: bigint; spent: bigint; expiry: number; epoch: number; revoked: boolean; balance: bigint }
+export type MandateView = { ownerId: Hex; nameNode: Hex; cap: bigint; spent: bigint; expiry: number; epoch: number; revoked: boolean; sessionKey: Address; balance: bigint }
 
 const ZERO = `0x${'0'.repeat(64)}` as Hex
 
@@ -47,7 +47,7 @@ export async function readMandate(c: PublicClient, vault: Address, agentId: Hex)
     c.readContract({ address: vault, abi: mandateVaultAbi, functionName: 'balanceOf', args: [agentId] }),
   ])
   if (m.ownerId === ZERO) return null
-  return { ownerId: m.ownerId, nameNode: m.nameNode, cap: m.cap, spent: m.spent, expiry: Number(m.expiry), epoch: Number(m.epoch), revoked: m.revoked, balance }
+  return { ownerId: m.ownerId, nameNode: m.nameNode, cap: m.cap, spent: m.spent, expiry: Number(m.expiry), epoch: Number(m.epoch), revoked: m.revoked, sessionKey: m.sessionKey, balance }
 }
 
 export async function readMerchant(c: PublicClient, registry: Address, merchantId: Hex): Promise<{ payTo: Address; hostHash: Hex; active: boolean }> {

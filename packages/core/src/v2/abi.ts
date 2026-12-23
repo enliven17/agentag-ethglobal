@@ -66,6 +66,11 @@ export const ownerRegistryAbi = [
             "internalType": "uint128[3]"
           }
         ]
+      },
+      {
+        "name": "asset_",
+        "type": "address",
+        "internalType": "contract IERC20"
       }
     ],
     "stateMutability": "nonpayable"
@@ -133,6 +138,19 @@ export const ownerRegistryAbi = [
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "asset",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IERC20"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -304,13 +322,18 @@ export const ownerRegistryAbi = [
         "internalType": "bytes32"
       },
       {
+        "name": "bond",
+        "type": "uint128",
+        "internalType": "uint128"
+      },
+      {
         "name": "sig",
         "type": "bytes",
         "internalType": "bytes"
       }
     ],
     "outputs": [],
-    "stateMutability": "payable"
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -324,12 +347,17 @@ export const ownerRegistryAbi = [
       {
         "name": "payTo",
         "type": "address",
-        "internalType": "address payable"
+        "internalType": "address"
       },
       {
         "name": "hostHash",
         "type": "bytes32",
         "internalType": "bytes32"
+      },
+      {
+        "name": "bond",
+        "type": "uint128",
+        "internalType": "uint128"
       },
       {
         "name": "sig",
@@ -338,7 +366,7 @@ export const ownerRegistryAbi = [
       }
     ],
     "outputs": [],
-    "stateMutability": "payable"
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -431,7 +459,7 @@ export const ownerRegistryAbi = [
       {
         "name": "",
         "type": "address",
-        "internalType": "address payable"
+        "internalType": "address"
       }
     ],
     "stateMutability": "view"
@@ -455,7 +483,7 @@ export const ownerRegistryAbi = [
           {
             "name": "payTo",
             "type": "address",
-            "internalType": "address payable"
+            "internalType": "address"
           },
           {
             "name": "hostHash",
@@ -904,10 +932,15 @@ export const ownerRegistryAbi = [
         "name": "ownerId",
         "type": "bytes32",
         "internalType": "bytes32"
+      },
+      {
+        "name": "amount",
+        "type": "uint128",
+        "internalType": "uint128"
       }
     ],
     "outputs": [],
-    "stateMutability": "payable"
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -960,7 +993,7 @@ export const ownerRegistryAbi = [
       {
         "name": "to",
         "type": "address",
-        "internalType": "address payable"
+        "internalType": "address"
       },
       {
         "name": "sig",
@@ -1520,12 +1553,18 @@ export const ownerRegistryAbi = [
   },
   {
     "type": "error",
-    "name": "TooEarly",
-    "inputs": []
+    "name": "SafeERC20FailedOperation",
+    "inputs": [
+      {
+        "name": "token",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
   },
   {
     "type": "error",
-    "name": "TransferFailed",
+    "name": "TooEarly",
     "inputs": []
   },
   {
@@ -1577,6 +1616,19 @@ export const mandateVaultAbi = [
       }
     ],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "asset",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IERC20"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1670,10 +1722,15 @@ export const mandateVaultAbi = [
         "name": "agentId",
         "type": "bytes32",
         "internalType": "bytes32"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [],
-    "stateMutability": "payable"
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1732,6 +1789,11 @@ export const mandateVaultAbi = [
         "name": "merchantIds",
         "type": "bytes32[]",
         "internalType": "bytes32[]"
+      },
+      {
+        "name": "sessionKey",
+        "type": "address",
+        "internalType": "address"
       },
       {
         "name": "ownerSig",
@@ -1797,6 +1859,11 @@ export const mandateVaultAbi = [
             "name": "revoked",
             "type": "bool",
             "internalType": "bool"
+          },
+          {
+            "name": "sessionKey",
+            "type": "address",
+            "internalType": "address"
           }
         ]
       }
@@ -1865,7 +1932,7 @@ export const mandateVaultAbi = [
         "internalType": "uint64"
       },
       {
-        "name": "agentSig",
+        "name": "sessionSig",
         "type": "bytes",
         "internalType": "bytes"
       }
@@ -2006,6 +2073,11 @@ export const mandateVaultAbi = [
             "name": "settled",
             "type": "bool",
             "internalType": "bool"
+          },
+          {
+            "name": "sessionKey",
+            "type": "address",
+            "internalType": "address"
           }
         ]
       }
@@ -2090,7 +2162,7 @@ export const mandateVaultAbi = [
       {
         "name": "to",
         "type": "address",
-        "internalType": "address payable"
+        "internalType": "address"
       },
       {
         "name": "amount",
@@ -2241,6 +2313,12 @@ export const mandateVaultAbi = [
         "type": "uint64",
         "indexed": false,
         "internalType": "uint64"
+      },
+      {
+        "name": "sessionKey",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
       }
     ],
     "anonymous": false
@@ -2393,6 +2471,11 @@ export const mandateVaultAbi = [
   },
   {
     "type": "error",
+    "name": "InvalidSessionKey",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "KeyNotRegistered",
     "inputs": []
   },
@@ -2448,6 +2531,17 @@ export const mandateVaultAbi = [
   },
   {
     "type": "error",
+    "name": "SafeERC20FailedOperation",
+    "inputs": [
+      {
+        "name": "token",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "TabExpired",
     "inputs": []
   },
@@ -2474,11 +2568,6 @@ export const mandateVaultAbi = [
   {
     "type": "error",
     "name": "TabTooLong",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "TransferFailed",
     "inputs": []
   }
 ] as const

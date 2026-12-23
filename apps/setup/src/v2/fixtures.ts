@@ -15,7 +15,7 @@ const fields = {
   'approve-merchant': v2.fieldsFor('approve-merchant', { merchantId, active: true }),
   report: v2.fieldsFor('report', { ownerId, reasonHash: keccak256(toHex('spam')) }),
   'bind-agent': v2.fieldsFor('bind-agent', { ownerId }),
-  issue: v2.fieldsFor('issue', { agentId, nameNode: toHex(0xdd, { size: 32 }), cap: 1000n, expiry: 2000000000n, merchantIds: [merchantId] }),
+  issue: v2.fieldsFor('issue', { agentId, nameNode: toHex(0xdd, { size: 32 }), cap: 1000n, expiry: 2000000000n, merchantIds: [merchantId], sessionKey: target }),
   revoke: v2.fieldsFor('revoke', { agentId }),
   'withdraw-agent': v2.fieldsFor('withdraw-agent', { agentId, to: target, amount: 1000n }),
   pay: v2.fieldsFor('pay', { merchantId, amount: 1000n }),

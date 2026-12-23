@@ -6,7 +6,7 @@ import { MERCHANT_URL } from './PayDemo'
 
 export type MerchantChain = { chainId: number; name: string; symbol: string }
 // what the merchant ran on before it took payment on several chains
-export const BASE_SEPOLIA: MerchantChain = { chainId: 84532, name: 'Base Sepolia', symbol: 'ETH' }
+export const BASE_SEPOLIA: MerchantChain = { chainId: 84532, name: 'Base Sepolia', symbol: 'USDC' }
 
 // the chains the merchant takes v2 payments on, asked once per page
 export function useMerchantChains() {

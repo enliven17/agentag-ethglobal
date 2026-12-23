@@ -1,7 +1,7 @@
 // Sending v2 transactions. One relayer pays the gas for everyone (it has no authority: every action
 // is authorised by an ML-DSA-87 signature inside the call). Independent calls go out together with
 // consecutive nonces, so registering a key's three parts takes one block, not three.
-import { createPublicClient, createWalletClient, http, type Abi, type Address, type Hex, type PublicClient, type TransactionReceipt } from 'viem'
+import { createPublicClient, createWalletClient, erc20Abi, http, type Abi, type Address, type Hex, type PublicClient, type TransactionReceipt } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { mandateVaultAbi, ownerRegistryAbi, pqVerifierAbi } from './abi.ts'
 import { actionDigest, fieldsFor } from './digests.ts'
@@ -134,7 +134,7 @@ export const digests = {
   report: (d: Deployment, merchantId: Hex, nonce: bigint, ownerId: Hex, reasonHash: Hex) =>
     actionDigest({ chainId: d.chainId, target: d.registry, action: 'report', signer: merchantId, nonce, fields: fieldsFor('report', { ownerId, reasonHash }) }),
   bindAgent: (d: Deployment, agentId: Hex, ownerId: Hex) => actionDigest({ chainId: d.chainId, target: d.vault, action: 'bind-agent', signer: agentId, nonce: 0n, fields: fieldsFor('bind-agent', { ownerId }) }),
-  issue: (d: Deployment, ownerId: Hex, nonce: bigint, m: { agentId: Hex; nameNode: Hex; cap: bigint; expiry: bigint; merchantIds: readonly Hex[] }) =>
+  issue: (d: Deployment, ownerId: Hex, nonce: bigint, m: { agentId: Hex; nameNode: Hex; cap: bigint; expiry: bigint; merchantIds: readonly Hex[]; sessionKey: Address }) =>
     actionDigest({ chainId: d.chainId, target: d.vault, action: 'issue', signer: ownerId, nonce, fields: fieldsFor('issue', m) }),
   revoke: (d: Deployment, ownerId: Hex, nonce: bigint, agentId: Hex) => actionDigest({ chainId: d.chainId, target: d.vault, action: 'revoke', signer: ownerId, nonce, fields: fieldsFor('revoke', { agentId }) }),
 }
@@ -142,10 +142,12 @@ export const digests = {
 // ---- calls ----
 
 export const calls = {
-  enroll: (d: Deployment, ownerId: Hex, sig: Hex, bond: bigint): PqCall => ({ address: d.registry, abi: ownerRegistryAbi as Abi, functionName: 'enroll', args: [ownerId, sig], value: bond }),
-  deposit: (d: Deployment, agentId: Hex, amount: bigint): PqCall => ({ address: d.vault, abi: mandateVaultAbi as Abi, functionName: 'deposit', args: [agentId], value: amount }),
-  issue: (d: Deployment, ownerId: Hex, m: { agentId: Hex; nameNode: Hex; cap: bigint; expiry: bigint; merchantIds: readonly Hex[] }, ownerSig: Hex, bindSig: Hex | '0x'): PqCall => ({
-    address: d.vault, abi: mandateVaultAbi as Abi, functionName: 'issue', args: [ownerId, m.agentId, m.nameNode, m.cap, m.expiry, m.merchantIds, ownerSig, bindSig],
+  // the registry and the vault pull USDC from the caller, so they need its allowance once
+  approve: (token: Address, spender: Address, amount: bigint): PqCall => ({ address: token, abi: erc20Abi as Abi, functionName: 'approve', args: [spender, amount] }),
+  enroll: (d: Deployment, ownerId: Hex, sig: Hex, bond: bigint): PqCall => ({ address: d.registry, abi: ownerRegistryAbi as Abi, functionName: 'enroll', args: [ownerId, bond, sig] }),
+  deposit: (d: Deployment, agentId: Hex, amount: bigint): PqCall => ({ address: d.vault, abi: mandateVaultAbi as Abi, functionName: 'deposit', args: [agentId, amount] }),
+  issue: (d: Deployment, ownerId: Hex, m: { agentId: Hex; nameNode: Hex; cap: bigint; expiry: bigint; merchantIds: readonly Hex[]; sessionKey: Address }, ownerSig: Hex, bindSig: Hex | '0x'): PqCall => ({
+    address: d.vault, abi: mandateVaultAbi as Abi, functionName: 'issue', args: [ownerId, m.agentId, m.nameNode, m.cap, m.expiry, m.merchantIds, m.sessionKey, ownerSig, bindSig],
   }),
   revoke: (d: Deployment, ownerId: Hex, agentId: Hex, sig: Hex): PqCall => ({ address: d.vault, abi: mandateVaultAbi as Abi, functionName: 'revoke', args: [ownerId, agentId, sig] }),
   report: (d: Deployment, merchantId: Hex, ownerId: Hex, reasonHash: Hex, sig: Hex): PqCall => ({ address: d.registry, abi: ownerRegistryAbi as Abi, functionName: 'report', args: [merchantId, ownerId, reasonHash, sig] }),

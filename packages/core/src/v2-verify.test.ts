@@ -27,7 +27,7 @@ function clients(w: World) {
   const ens = { getEnsText: async ({ name, key }: { name: string; key: string }) => w.text[`${name}|${key}`] ?? null } as unknown as PublicClient
   const reads: Record<string, () => unknown> = {
     isRegistered: () => w.registered,
-    mandateOf: () => ({ ownerId, nameNode: w.nameNode, cap: 10_000_000n, spent: 1_000_000n, expiry: BigInt(NOW + 86400), epoch: 1, revoked: w.revoked }),
+    mandateOf: () => ({ ownerId, nameNode: w.nameNode, cap: 10_000_000n, spent: 1_000_000n, expiry: BigInt(NOW + 86400), epoch: 1, revoked: w.revoked, sessionKey: `0x${'66'.repeat(20)}` }),
     balanceOf: () => 5_000_000n,
     owners: () => ({ bond: 10n ** 15n, joinedAt: BigInt(NOW - 100), unbondAt: 0n, banAt: w.banAt, status: w.status, attested: false, paidTabs: 0, distinctMerchants: 0, day: 0n, spentToday: w.spentToday }),
     tierOf: () => [0, w.dailyLimit, w.spentToday],

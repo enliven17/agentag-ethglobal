@@ -70,11 +70,11 @@ test('v2 static fields match each action ABI', () => {
 })
 
 test('v2 issue fields ABI-encode a dynamic bytes32 array', () => {
-  const params = [{ type: 'bytes32' }, { type: 'bytes32' }, { type: 'uint128' }, { type: 'uint64' }, { type: 'bytes32[]' }] as const
+  const params = [{ type: 'bytes32' }, { type: 'bytes32' }, { type: 'uint128' }, { type: 'uint64' }, { type: 'bytes32[]' }, { type: 'address' }] as const
   for (const merchantIds of [[], [id, otherId]]) {
-    const fields = fieldsFor('issue', { agentId: id, nameNode: otherId, cap: 1000n, expiry: 2000000000n, merchantIds })
-    assert.equal(fields, encodeAbiParameters(params, [id, otherId, 1000n, 2000000000n, merchantIds]))
-    assert.deepEqual(decodeAbiParameters(params, fields), [id, otherId, 1000n, 2000000000n, merchantIds])
+    const fields = fieldsFor('issue', { agentId: id, nameNode: otherId, cap: 1000n, expiry: 2000000000n, merchantIds, sessionKey: target })
+    assert.equal(fields, encodeAbiParameters(params, [id, otherId, 1000n, 2000000000n, merchantIds, target]))
+    assert.deepEqual(decodeAbiParameters(params, fields), [id, otherId, 1000n, 2000000000n, merchantIds, target])
   }
 })
 

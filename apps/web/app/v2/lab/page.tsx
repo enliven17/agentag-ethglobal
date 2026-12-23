@@ -71,7 +71,7 @@ export default function LabV2() {
         return { kind: 'done', text: `${r.owner} posted a ${r.bond} ${chain.symbol} bond; ${r.agent} has a mandate in the vault.`, links: [{ label: 'Bond', href: r.enrollTx }, { label: 'Mandate', href: r.issueTx }] }
       }),
     pay: (s: Start) =>
-      run(2, 'Opening a tab in the vault and paying with an ML-DSA-87 voucher…', () => post<Pay>(MERCHANT_URL, `/v2/lab/${s.id}/pay`), (r) => {
+      run(2, 'Opening a tab in the vault and paying with a voucher from the agent\'s session key…', () => post<Pay>(MERCHANT_URL, `/v2/lab/${s.id}/pay`), (r) => {
         setPay(r)
         return r.paid ? { kind: 'done', text: 'Every check passed. The vault locked the tab; the voucher paid for the call.', links: r.tx ? [{ label: 'Tab opened', href: r.tx }] : [] } : { kind: 'error', text: r.error ?? `Merchant answered ${r.status}` }
       }),
@@ -126,7 +126,7 @@ export default function LabV2() {
       <Aside
         title="Bond, ban, slash."
         sub="v2, enforced on-chain."
-        intro={`The v2 lab. The owner posts a bond, its agent pays from a vault that enforces the mandate, two approved merchants report it, and after a two-minute challenge window the bond is slashed to them. Every signature is ML-DSA-87. Real transactions on ${chain.name} and ENS on Sepolia, about four minutes.`}
+        intro={`The v2 lab. The owner posts a bond, its agent pays from a vault that enforces the mandate, two approved merchants report it, and after a two-minute challenge window the bond is slashed to them. Bonds and payments are in USDC. ML-DSA-87 signs everything that carries authority; a limited session key signs the payments. Real transactions on ${chain.name} and ENS on Sepolia, about four minutes.`}
         items={STEPS}
         active={done}
       />

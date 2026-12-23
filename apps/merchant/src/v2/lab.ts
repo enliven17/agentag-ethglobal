@@ -5,10 +5,10 @@
 // owner starts over with a new bond and the lowest trust tier.
 import { Router, type Request, type Response } from 'express'
 import { randomBytes } from 'node:crypto'
-import { formatEther, keccak256, namehash, parseEventLogs, toHex, type Hex } from 'viem'
+import { keccak256, namehash, parseEventLogs, toHex, type Address, type Hex } from 'viem'
 import { toJSON, v2, KEYS } from '@agentag/core'
 import { payOnceV2 } from 'agent/v2'
-import { configFor } from 'setup/v2/config'
+import { V2_CONFIG } from 'setup/v2/config'
 import { migrate, retry, sql, takeQuota } from '../db.ts'
 import { provisionOwner, seal, unseal } from '../provision.ts'
 import { BASE, chain, chainFrom, deployment, explorer, merchant, secondMerchant, verify } from './state.ts'
@@ -43,14 +43,14 @@ export const agentRecords = (agentId: Hex, context: string, chainId?: number, ow
 })
 
 // a new owner: its key registered, bonded; and an agent with a funded mandate for this merchant
-export async function bringUp(owner: ReturnType<typeof v2.pqKeys>, agent: ReturnType<typeof v2.pqKeys>, agentName: string, chainId: number) {
+export async function bringUp(owner: ReturnType<typeof v2.pqKeys>, agent: ReturnType<typeof v2.pqKeys>, agentName: string, chainId: number, sessionKey: Address) {
   const d = deployment(chainId)
   const c = chain(chainId)
-  const { registry, lab: { cap, deposit } } = configFor(chainId)
+  const { registry, lab: { cap, deposit } } = V2_CONFIG
   const explorer = (hash: string) => v2.txUrl(chainId, hash)
   await c.registerKeys(d, [owner.publicKey, agent.publicKey])
   const [enrolled] = await c.send([v2.calls.enroll(d, owner.keyId, v2.signDigest(owner.secretKey, v2.digests.enroll(d, owner.keyId)), registry.minBond), v2.calls.deposit(d, agent.keyId, deposit)])
-  const m = { agentId: agent.keyId, nameNode: namehash(agentName), cap, expiry: BigInt(Math.floor(Date.now() / 1000) + 86400), merchantIds: [merchant().keyId] }
+  const m = { agentId: agent.keyId, nameNode: namehash(agentName), cap, expiry: BigInt(Math.floor(Date.now() / 1000) + 86400), merchantIds: [merchant().keyId], sessionKey }
   const ownerSig = v2.signDigest(owner.secretKey, v2.digests.issue(d, owner.keyId, 0n, m))
   const bindSig = v2.signDigest(agent.secretKey, v2.digests.bindAgent(d, agent.keyId, owner.keyId))
   const [issued] = await c.send([v2.calls.issue(d, owner.keyId, m, ownerSig, bindSig)])
@@ -93,11 +93,11 @@ lab.post('/start', async (req, res) => {
     const agentName = `bot.${label}.${process.env.ENS_PARENT_LABEL || 'agentag'}.eth`
     const [made, txs] = await Promise.all([
       provisionOwner({ label, ownerId: owner.keyId, agentLabel: 'bot', context: 'v2 lab: a scraper that will be reported', records: agentRecords(agent.keyId, 'v2 lab: a scraper that will be reported', chainId) }),
-      bringUp(owner, agent, agentName, chainId),
+      bringUp(owner, agent, agentName, chainId, v2.sessionKeyOf(agentSeed).address),
     ])
     const run: Run = { ownerSeed, ownerId: owner.keyId, ownerName: made.ownerName, agentSeed, agentName: made.agentName, chainId, done: ['start'] }
     await save(id, ipOf(req), run)
-    res.json({ id, owner: made.ownerName, ownerId: owner.keyId, agent: made.agentName, agentId: agent.keyId, bond: formatEther(configFor(chainId).registry.minBond), chain: v2.networkOf(chainId).name, symbol: v2.networkOf(chainId).symbol, ...txs })
+    res.json({ id, owner: made.ownerName, ownerId: owner.keyId, agent: made.agentName, agentId: agent.keyId, bond: v2.usdc(V2_CONFIG.registry.minBond), chain: v2.networkOf(chainId).name, symbol: v2.SYMBOL, ...txs })
   } catch (err) {
     console.error('v2 lab start failed', err)
     fail(res, 502, `lab setup failed: ${(err as Error).message.slice(0, 200)}`)
@@ -143,7 +143,7 @@ step('report', 'pay', async (run) => {
   const receipts = await c.send(signed)
   const owner = await v2.readOwner(c.pub, d.registry, run.ownerId)
   run.banAt = owner.banAt
-  return { reports: receipts.map((r) => explorer(r.transactionHash, run.chainId)), status: owner.status, banAt: owner.banAt, challengeWindow: Number(configFor(d.chainId).registry.challengeWindow) }
+  return { reports: receipts.map((r) => explorer(r.transactionHash, run.chainId)), status: owner.status, banAt: owner.banAt, challengeWindow: Number(V2_CONFIG.registry.challengeWindow) }
 })
 
 // the owner had challengeWindow seconds to appeal; after that anyone may make the ban final
@@ -160,7 +160,7 @@ step('finalize', 'report', async (run) => {
   // both demo merchants are paid to the same address; one claim collects their share of the bond
   const payTo = (await v2.readMerchant(c.pub, d.registry, merchant().keyId)).payTo
   const [claimed] = await c.send([v2.calls.claim(d, payTo)]).catch(() => [null])
-  return { tx: explorer(r.transactionHash, run.chainId), status: after.status, slashed: formatEther(before.bond), payouts: credited, claimTx: claimed ? explorer(claimed.transactionHash, run.chainId) : null }
+  return { tx: explorer(r.transactionHash, run.chainId), status: after.status, slashed: v2.usdc(before.bond), payouts: credited, claimTx: claimed ? explorer(claimed.transactionHash, run.chainId) : null }
 })
 
 step('retry', 'finalize', async (run) => payAs(run))
@@ -170,9 +170,10 @@ step('fresh', 'retry', async (run) => {
   const d = deployment(run.chainId)
   const c = chain(run.chainId)
   const owner = v2.pqKeys(run.ownerSeed)
-  const fresh = v2.pqKeys(randomBytes(32).toString('hex'))
+  const freshSeed = randomBytes(32).toString('hex')
+  const fresh = v2.pqKeys(freshSeed)
   await c.registerKeys(d, [fresh.publicKey])
-  const m = { agentId: fresh.keyId, nameNode: namehash(`fresh.${run.ownerName}`), cap: configFor(d.chainId).lab.cap, expiry: BigInt(Math.floor(Date.now() / 1000) + 86400), merchantIds: [merchant().keyId] }
+  const m = { agentId: fresh.keyId, nameNode: namehash(`fresh.${run.ownerName}`), cap: V2_CONFIG.lab.cap, expiry: BigInt(Math.floor(Date.now() / 1000) + 86400), merchantIds: [merchant().keyId], sessionKey: v2.sessionKeyOf(freshSeed).address }
   const nonce = await v2.nonceOf(c.pub, d, 'vault', owner.keyId)
   const call = v2.calls.issue(d, owner.keyId, m, v2.signDigest(owner.secretKey, v2.digests.issue(d, owner.keyId, nonce, m)), v2.signDigest(fresh.secretKey, v2.digests.bindAgent(d, fresh.keyId, owner.keyId)))
   return { agentId: fresh.keyId, refused: await c.refusal(call) }
@@ -184,9 +185,9 @@ step('newOwner', 'fresh', async (run) => {
   const c = chain(run.chainId)
   const owner = v2.pqKeys(randomBytes(32).toString('hex'))
   await c.registerKeys(d, [owner.publicKey])
-  const [r] = await c.send([v2.calls.enroll(d, owner.keyId, v2.signDigest(owner.secretKey, v2.digests.enroll(d, owner.keyId)), configFor(d.chainId).registry.minBond)])
+  const [r] = await c.send([v2.calls.enroll(d, owner.keyId, v2.signDigest(owner.secretKey, v2.digests.enroll(d, owner.keyId)), V2_CONFIG.registry.minBond)])
   const view = await v2.readOwner(c.pub, d.registry, owner.keyId)
-  return { ownerId: owner.keyId, tx: explorer(r.transactionHash, run.chainId), bond: formatEther(view.bond), tier: view.tier, dailyLimit: formatEther(view.dailyLimit) }
+  return { ownerId: owner.keyId, tx: explorer(r.transactionHash, run.chainId), bond: v2.usdc(view.bond), tier: view.tier, dailyLimit: v2.usdc(view.dailyLimit) }
 })
 
 export const labSteps = ['start', 'pay', 'report', 'finalize', 'retry', 'fresh', 'newOwner'] as const

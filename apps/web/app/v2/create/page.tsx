@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
-import { bytesToHex, type Hex } from 'viem'
+import { bytesToHex, formatUnits, type Hex } from 'viem'
 import { Button } from '@/components/Button'
 import { ChainPicker, useMerchantChains } from '@/components/ChainPicker'
 import { MERCHANT_URL } from '@/components/PayDemo'
@@ -11,15 +11,14 @@ import { Aside, Checks, Field, Input, post, Step, StatusLine, type CheckRow, typ
 import { deriveOwnerKey, PrfUnsupported, WrongPasskey } from '@/lib/owner-key'
 import { createPasskey, loadPasskey, type Passkey } from '@/lib/passkey'
 
-type Started = { symbol?: string; name: string; ownerId: Hex; agentId: Hex; bond: string; cap: string; expiry: string; enrollDigest: Hex; issueDigest: Hex }
+type Started = { symbol: string; decimals: number; name: string; ownerId: Hex; agentId: Hex; bond: string; cap: string; expiry: string; enrollDigest: Hex; issueDigest: Hex }
 type Signed = { enrollTx: string; issueTx: string }
 type Pay = { status: number; paid: boolean; receipt: { openTx?: string; transaction?: string } | null; error?: string; checks: CheckRow[] | null }
 type OwnerKey = Awaited<ReturnType<typeof deriveOwnerKey>>
 
-const SAVED = 'agentag.v2.made'
+const SAVED = 'agentag.v2.usdc' // agents saved under the old key live in contracts no longer used
 const STEPS = ['Passkey and its ML-DSA-87 key', 'Your agent and its vault', 'Bond and mandate, signed on this device', 'Your agent pays', 'You revoke it']
-// agents saved before v2 ran on several chains carry no symbol
-const coin = (wei: string, symbol = 'ETH') => `${Number(wei) / 1e18} ${symbol}`
+const coin = (amount: string, a: { symbol: string; decimals: number }) => `${formatUnits(BigInt(amount), a.decimals)} ${a.symbol}`
 
 export default function CreateV2() {
   const root = useRef<HTMLDivElement>(null)
@@ -92,7 +91,7 @@ export default function CreateV2() {
       const k = await ownerKey(ownerId ?? undefined)
       const r = await post<Started>(MERCHANT_URL, '/v2/create/start', { label, publicKey: bytesToHex(k.publicKey), chain: chain.chainId })
       setMade(r)
-      set(2, { kind: 'done', text: `${r.name} is ready. Its cap: ${coin(r.cap, r.symbol)}, for one merchant, a week.` })
+      set(2, { kind: 'done', text: `${r.name} is ready. Its cap: ${coin(r.cap, r)}, for one merchant, a week.` })
     } catch (e) {
       set(2, { kind: 'error', text: explain(e) })
     }
@@ -104,14 +103,14 @@ export default function CreateV2() {
       const k = await ownerKey(made!.ownerId)
       const r = await post<Signed>(MERCHANT_URL, '/v2/create/sign', { name: made!.name, enrollSig: bytesToHex(k.sign(made!.enrollDigest)), issueSig: bytesToHex(k.sign(made!.issueDigest)) })
       setSigned(r)
-      set(3, { kind: 'done', text: `You're bonded (${coin(made!.bond, made!.symbol)}, sponsored on testnet) and the vault holds your mandate.`, links: [{ label: 'Bond', href: r.enrollTx }, { label: 'Mandate', href: r.issueTx }] })
+      set(3, { kind: 'done', text: `You're bonded (${coin(made!.bond, made!)}, sponsored on testnet) and the vault holds your mandate.`, links: [{ label: 'Bond', href: r.enrollTx }, { label: 'Mandate', href: r.issueTx }] })
     } catch (e) {
       set(3, { kind: 'error', text: explain(e) })
     }
   }
 
   async function payNow(n: number, keep: (p: Pay) => void) {
-    set(n, { kind: 'busy', text: 'Your agent signs the request with ML-DSA-87 and pays with a tab voucher…' })
+    set(n, { kind: 'busy', text: 'Your agent signs the request with ML-DSA-87 and pays with a USDC voucher…' })
     try {
       const r = await post<Pay>(MERCHANT_URL, '/v2/create/pay', { name: made!.name })
       keep(r)

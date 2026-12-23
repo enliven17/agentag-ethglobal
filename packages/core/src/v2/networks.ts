@@ -1,14 +1,19 @@
 // The chains v2 can live on. Adding one means a row here and a `pnpm v2:deploy --chain <id>`.
-import { fallback, http, type Address, type Chain, type Transport } from 'viem'
+import { fallback, formatUnits, http, type Address, type Chain, type Transport } from 'viem'
 import { avalancheFuji, baseSepolia } from 'viem/chains'
 
-export type Network = { chain: Chain; name: string; rpc: string; backups: string[]; explorer: string; symbol: string }
+export type Network = { chain: Chain; name: string; rpc: string; backups: string[]; explorer: string; usdc: Address; gas: string }
 export const NETWORKS: Record<number, Network> = {
   // sepolia.base.org is load balanced: a transaction sent to one node was sometimes never
   // propagated, and nodes disagree on the pending nonce. PublicNode has been consistent.
-  [baseSepolia.id]: { chain: baseSepolia, name: 'Base Sepolia', rpc: 'https://base-sepolia-rpc.publicnode.com', backups: ['https://base-sepolia.gateway.tenderly.co', 'https://base-sepolia.drpc.org'], explorer: 'https://sepolia.basescan.org', symbol: 'ETH' },
-  [avalancheFuji.id]: { chain: avalancheFuji, name: 'Avalanche Fuji', rpc: 'https://api.avax-test.network/ext/bc/C/rpc', backups: ['https://avalanche-fuji-c-chain-rpc.publicnode.com', 'https://avalanche-fuji.drpc.org'], explorer: 'https://build.avax.network/explorer/fuji/c-chain', symbol: 'AVAX' },
+  [baseSepolia.id]: { chain: baseSepolia, name: 'Base Sepolia', rpc: 'https://base-sepolia-rpc.publicnode.com', backups: ['https://base-sepolia.gateway.tenderly.co', 'https://base-sepolia.drpc.org'], explorer: 'https://sepolia.basescan.org', usdc: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', gas: 'ETH' },
+  [avalancheFuji.id]: { chain: avalancheFuji, name: 'Avalanche Fuji', rpc: 'https://api.avax-test.network/ext/bc/C/rpc', backups: ['https://avalanche-fuji-c-chain-rpc.publicnode.com', 'https://avalanche-fuji.drpc.org'], explorer: 'https://build.avax.network/explorer/fuji/c-chain', usdc: '0x5425890298aed601595a70AB815c96711a31Bc65', gas: 'AVAX' },
 }
+// every v2 amount is USDC in its smallest unit, the same on every chain
+export const SYMBOL = 'USDC'
+export const DECIMALS = 6
+export const usdc = (amount: bigint) => formatUnits(amount, DECIMALS)
+
 export const DEFAULT_CHAIN = baseSepolia.id
 
 export function networkOf(chainId: number): Network {

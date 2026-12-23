@@ -2,17 +2,17 @@
 // is skipped when already done, like onchain.ts, so reruns are safe.
 //   --no-ens stops before the ENS names, for a rehearsal on a local fork
 //   --warm   after tier1Age: three paid tabs on two merchants, so the demo owner reaches tier 1
-//   --smoke  deposits 1 wei for a throwaway agent and checks the vault counts it in wei
+//   --smoke  deposits 0.000001 USDC for a throwaway agent and checks the vault counts it
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createPublicClient, createWalletClient, formatEther, http, keccak256, namehash, toHex, type Abi, type Address, type Hex } from 'viem'
+import { createPublicClient, createWalletClient, erc20Abi, formatEther, http, keccak256, namehash, toHex, type Abi, type Address, type Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { sepolia } from 'viem/chains'
 import { KEYS, v2 } from '@agentag/core'
 import { makeSubname, setRecords } from '../ens.ts'
 import { readEnv, setEnv } from '../env.ts'
-import { configFor, MAX_TAB_TTL, MERCHANT_HOSTS } from './config.ts'
+import { MAX_TAB_TTL, MERCHANT_HOSTS, V2_CONFIG as cfg } from './config.ts'
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
 const artifact = (path: string) => JSON.parse(readFileSync(`${ROOT}contracts/out/${path}.json`, 'utf8')) as { abi: Abi; bytecode: { object: Hex } }
@@ -32,9 +32,8 @@ const flags = new Set(process.argv.slice(2))
 const at = process.argv.indexOf('--chain')
 const chainId = at > 0 ? Number(process.argv[at + 1]) : v2.DEFAULT_CHAIN
 const net = v2.networkOf(chainId)
-const cfg = configFor(chainId)
 const k = (name: string) => v2.envKey(chainId, name)
-const coin = (wei: bigint) => `${formatEther(wei)} ${net.symbol}`
+const coin = (amount: bigint) => `${v2.usdc(amount)} USDC`
 // the first chain's agent kept its own variable name
 const AGENT_NAME = chainId === v2.DEFAULT_CHAIN ? 'AGENT_V2_ENS_NAME' : k('AGENT_ENS_NAME')
 const AGENT_LABEL: Record<number, string> = { 84532: 'pq', 43113: 'avax' }
@@ -51,11 +50,14 @@ async function deploy(name: keyof typeof ART, args: readonly unknown[] = []) {
 }
 
 step('Balances')
-const funds = await pub.getBalance({ address: account.address })
-log(`${net.name} ${account.address}: ${coin(funds)}`)
-// three bonds and a deposit, plus gas
+const [gas, funds] = await Promise.all([
+  pub.getBalance({ address: account.address }),
+  pub.readContract({ address: net.usdc, abi: erc20Abi, functionName: 'balanceOf', args: [account.address] }),
+])
+log(`${net.name} ${account.address}: ${formatEther(gas)} ${net.gas} for gas, ${coin(funds)}`)
+// three bonds and a deposit; a run of the lab needs a little more
 const needs = cfg.registry.minBond + 2n * cfg.registry.merchantBond + cfg.demo.deposit
-if (!env[k('VAULT')] && funds < needs + needs / 2n) throw new Error(`the relayer needs about ${coin(needs * 2n)} on ${net.name} first`)
+if (!env[k('VAULT')] && (gas === 0n || funds < needs)) throw new Error(`the relayer needs ${net.gas} for gas and at least ${coin(needs)} on ${net.name} (faucet.circle.com)`)
 
 step('Seeds')
 const seed = () => randomBytes(32).toString('hex')
@@ -66,6 +68,7 @@ const governor = v2.pqKeys(env.GOVERNOR_PQ_SEED)
 const merchants = [v2.pqKeys(env.MERCHANT1_PQ_SEED), v2.pqKeys(env.MERCHANT2_PQ_SEED)]
 const owner = v2.pqKeys(env.DEMO_OWNER_PQ_SEED)
 const agent = v2.pqKeys(env.AGENT_V2_PQ_SEED)
+const session = v2.sessionKeyOf(env.AGENT_V2_PQ_SEED)
 save({ MERCHANT1_ID: merchants[0].keyId, MERCHANT2_ID: merchants[1].keyId, DEMO_OWNER_ID: owner.keyId, AGENT_V2_ID: agent.keyId })
 log('governor, two merchants, the demo owner and the demo agent each have an ML-DSA-87 key')
 
@@ -75,7 +78,7 @@ if (!env[k('VERIFIER')]) save({ [k('VERIFIER')]: await deploy('verifier', [env[k
 const pre: v2.Deployment = { chainId, verifier: env[k('VERIFIER')] as Address, registry: '0x0000000000000000000000000000000000000000', vault: '0x0000000000000000000000000000000000000000' }
 await chain.registerKeys(pre, [governor.publicKey])
 if (!env[k('REGISTRY')]) {
-  save({ [k('REGISTRY')]: await deploy('registry', [env[k('VERIFIER')], governor.keyId, cfg.registry]) })
+  save({ [k('REGISTRY')]: await deploy('registry', [env[k('VERIFIER')], governor.keyId, cfg.registry, net.usdc]) })
 }
 if (!env[k('VAULT')]) save({ [k('VAULT')]: await deploy('vault', [env[k('VERIFIER')], env[k('REGISTRY')], MAX_TAB_TTL]) })
 const d = v2.deploymentFromEnv(env, chainId)!
@@ -83,6 +86,10 @@ const vaultOf = (await pub.readContract({ address: d.registry, abi: v2.ownerRegi
 if (!vaultOf || vaultOf === '0x0000000000000000000000000000000000000000') {
   await chain.send([{ address: d.registry, abi: v2.ownerRegistryAbi as Abi, functionName: 'setVault', args: [d.vault] }])
   log('registry knows its vault')
+}
+for (const spender of [d.registry, d.vault]) {
+  const allowed = await pub.readContract({ address: net.usdc, abi: erc20Abi, functionName: 'allowance', args: [account.address, spender] })
+  if (allowed < 10n ** 12n) await chain.send([v2.calls.approve(net.usdc, spender, 2n ** 256n - 1n)])
 }
 log(`verifier ${d.verifier}\n  registry ${d.registry}\n  vault    ${d.vault}`)
 
@@ -96,7 +103,7 @@ for (const [i, m] of merchants.entries()) {
   if (!rec.enrolled) {
     const hostHash = keccak256(toHex(MERCHANT_HOSTS[i]))
     const sig = v2.signDigest(m.secretKey, v2.digests.merchantEnroll(d, m.keyId, account.address, hostHash))
-    await chain.send([{ address: d.registry, abi: v2.ownerRegistryAbi as Abi, functionName: 'enrollMerchant', args: [m.keyId, account.address, hostHash, sig], value: cfg.registry.merchantBond }])
+    await chain.send([{ address: d.registry, abi: v2.ownerRegistryAbi as Abi, functionName: 'enrollMerchant', args: [m.keyId, account.address, hostHash, cfg.registry.merchantBond, sig] }])
   }
   if (!(await pub.readContract({ address: d.registry, abi: v2.ownerRegistryAbi, functionName: 'isActiveMerchant', args: [m.keyId] }))) {
     const nonce = await v2.nonceOf(pub, d, 'registry', governor.keyId)
@@ -112,8 +119,8 @@ const ownerView = await v2.readOwner(pub, d.registry, owner.keyId)
 if (ownerView.status === 'None') await chain.send([v2.calls.enroll(d, owner.keyId, v2.signDigest(owner.secretKey, v2.digests.enroll(d, owner.keyId)), cfg.registry.minBond)])
 log(`owner ${owner.keyId.slice(0, 10)}… ${(await v2.readOwner(pub, d.registry, owner.keyId)).status}`)
 let mandate = await v2.readMandate(pub, d.vault, agent.keyId)
-if (!mandate || mandate.revoked || mandate.expiry < Date.now() / 1000 + 86400) {
-  const m = { agentId: agent.keyId, nameNode: namehash(name), cap: cfg.demo.cap, expiry: BigInt(Math.floor(Date.now() / 1000) + 60 * 86400), merchantIds: merchants.map((x) => x.keyId) }
+if (!mandate || mandate.revoked || mandate.sessionKey.toLowerCase() !== session.address.toLowerCase() || mandate.expiry < Date.now() / 1000 + 86400) {
+  const m = { agentId: agent.keyId, nameNode: namehash(name), cap: cfg.demo.cap, expiry: BigInt(Math.floor(Date.now() / 1000) + 60 * 86400), merchantIds: merchants.map((x) => x.keyId), sessionKey: session.address }
   const nonce = await v2.nonceOf(pub, d, 'vault', owner.keyId)
   const bound = await pub.readContract({ address: d.vault, abi: v2.mandateVaultAbi, functionName: 'boundOwnerOf', args: [agent.keyId] })
   const bindSig = bound === `0x${'0'.repeat(64)}` ? v2.signDigest(agent.secretKey, v2.digests.bindAgent(d, agent.keyId, owner.keyId)) : '0x'
@@ -138,7 +145,7 @@ const want = {
   [KEYS.pq]: v2.pqKeyRecord(agent.keyId),
   [v2.V2_KEYS.vault]: v2.vaultRecord(d.chainId, d.vault),
   [v2.V2_KEYS.ownerV2]: owner.keyId,
-  [KEYS.context]: 'agentag v2 demo agent: ML-DSA-87 only, pays merchants from a vault that enforces its mandate',
+  [KEYS.context]: 'agentag v2 demo agent: pays merchants in USDC from a vault that enforces its mandate',
   [KEYS.web]: env.MERCHANT_URL ?? '',
 }
 const sepPub = createPublicClient({ chain: sepolia, transport: sepTransport })
@@ -148,12 +155,12 @@ if (Object.keys(stale).length) await setRecords(ens, env.ENS_RESOLVER as Address
 log(Object.keys(stale).length ? `wrote ${Object.keys(stale).join(', ')}` : 'records already set')
 
 if (flags.has('--smoke')) {
-  step('Smoke: the vault counts wei')
+  step('Smoke: the vault counts the smallest unit of USDC')
   const throwaway = keccak256(toHex(`smoke${Date.now()}`))
   await chain.send([v2.calls.deposit(d, throwaway, 1n)])
   const bal = await pub.readContract({ address: d.vault, abi: v2.mandateVaultAbi, functionName: 'balanceOf', args: [throwaway] })
-  if (bal !== 1n) throw new Error(`expected 1 wei, vault says ${bal}`)
-  log('1 wei in, 1 wei counted')
+  if (bal !== 1n) throw new Error(`expected 1 unit, vault says ${bal}`)
+  log('1 unit in, 1 unit counted')
 }
 
 if (flags.has('--warm')) {
@@ -167,9 +174,9 @@ if (flags.has('--warm')) {
       const tabNonce = BigInt(`0x${randomBytes(16).toString('hex')}`)
       const expiry = Math.floor(Date.now() / 1000) + 600
       const amount = cfg.price
-      await chain.send([v2.calls.openTab(d, agent.keyId, tabNonce, m.keyId, amount, expiry, v2.signDigest(agent.secretKey, v2.openDigest(extra, agent.keyId, tabNonce, amount, expiry)))])
+      await chain.send([v2.calls.openTab(d, agent.keyId, tabNonce, m.keyId, amount, expiry, await session.sign(v2.openDigest(extra, agent.keyId, tabNonce, amount, expiry)))])
       const tabId = v2.tabIdOf(agent.keyId, tabNonce)
-      await chain.send([v2.calls.closeTab(d, tabId, amount, v2.signDigest(agent.secretKey, v2.voucherDigest(extra, agent.keyId, tabId, amount)))])
+      await chain.send([v2.calls.closeTab(d, tabId, amount, await session.sign(v2.voucherDigest(extra, agent.keyId, tabId, amount)))])
     }
   }
   const after = await v2.readOwner(pub, d.registry, owner.keyId)
